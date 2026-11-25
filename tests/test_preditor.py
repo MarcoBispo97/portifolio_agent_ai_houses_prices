@@ -42,6 +42,20 @@ def test_mais_qualidade_e_area_aumentam_o_preco(preditor):
     assert grande > pequena * 1.5
 
 
+def test_campos_faltantes_vem_de_casas_parecidas(preditor):
+    previsao = preditor.prever({"OverallQual": 7})
+    assert "Qualidade geral (1-10)" in previsao.informados
+    assert "Qualidade geral (1-10)" not in previsao.assumidos
+    assert len(previsao.informados) + len(previsao.assumidos) == len(preditor.esquema)
+    assert preditor.perfil_de_casas_parecidas({}) == preditor.tipicos
+
+
+def test_casas_parecidas_seguem_o_bairro(preditor):
+    rico = preditor.perfil_de_casas_parecidas({"Neighborhood": "NridgHt"})
+    simples = preditor.perfil_de_casas_parecidas({"Neighborhood": "MeadowV"})
+    assert rico["OverallQual"] > simples["OverallQual"]
+
+
 def test_categoria_ignora_maiusculas_e_invalida_lista_as_opcoes(preditor):
     assert preditor.prever({"Neighborhood": "nridght"}).informados
     with pytest.raises(ValueError, match="NridgHt \\(Northridge Heights\\)"):

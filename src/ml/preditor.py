@@ -29,6 +29,8 @@ from ml.explicar import ExplicadorShap
 from ml.features import criar_features, rotulo, significado
 
 OUTRAS_FEATURES = "Outras features"
+CASAS_PARECIDAS = 25  # vendas reais usadas para completar o que o usuário não informou
+PESO_CATEGORIA = 2.0  # categoria diferente pesa como 2 desvios-padrão
 
 
 class ModeloNaoTreinado(FileNotFoundError):
@@ -105,6 +107,7 @@ class PreditorDePreco:
         self.features = pacote["features"]
         self.esquema = pacote["esquema_entradas"]
         self.tipicos = pacote["tipicos"]
+        self.referencia = pacote["referencia"]
         self.residuo_baixo, self.residuo_alto = pacote["quantis_residuos"]
         self.top = top_contribuicoes or CONFIG["explicacao"]["top_contribuicoes"]
         self.explicador = ExplicadorShap(self.modelo, pacote["fundo"])
@@ -176,17 +179,55 @@ class PreditorDePreco:
             raise ValueError("; ".join(erros))
         return limpas, avisos
 
+    def perfil_de_casas_parecidas(self, informados: dict) -> dict:
+        """Valores típicos das vendas reais mais parecidas com o que o usuário informou.
+
+        Completar com a mediana geral descreveria casas impossíveis (ex.: qualidade 10 com
+        porão de casa simples). Os campos que faltam vêm das ``CASAS_PARECIDAS`` vendas mais
+        próximas: campos numéricos contam pela distância em desvios-padrão, e uma categoria
+        diferente conta ``PESO_CATEGORIA`` desvios.
+
+        Args:
+            informados: Campos validados informados pelo usuário.
+
+        Returns:
+            ``{coluna: valor}`` para todas as colunas brutas.
+        """
+        if not informados:
+            return dict(self.tipicos)
+        referencia = self.referencia
+        distancia = np.zeros(len(referencia))
+        for coluna, valor in informados.items():
+            valores = referencia[coluna]
+            if pd.api.types.is_numeric_dtype(valores):
+                distancia += ((valores.to_numpy(float) - valor) / (valores.std() or 1.0)) ** 2
+            else:
+                distancia += (valores.to_numpy() != valor) * PESO_CATEGORIA**2
+        parecidas = referencia.iloc[np.argsort(distancia, kind="stable")[:CASAS_PARECIDAS]]
+
+        perfil = {}
+        for coluna in referencia.columns:
+            valores = parecidas[coluna]
+            if pd.api.types.is_numeric_dtype(valores):
+                mediana = float(valores.median())
+                inteiro = pd.api.types.is_integer_dtype(referencia[coluna])
+                perfil[coluna] = float(round(mediana)) if inteiro else mediana
+            else:
+                perfil[coluna] = valores.mode()[0]
+        perfil["YrSold"] = self.tipicos["YrSold"]  # preço "hoje": último ano dos dados
+        return perfil
+
     def prever(self, casa: dict) -> Previsao:
         """Prevê o preço e explica com SHAP.
 
         Args:
-            casa: Campos da casa; os que faltam recebem o valor típico de Ames.
+            casa: Campos da casa; os que faltam vêm das vendas reais mais parecidas.
 
         Returns:
             Preço, faixa provável, base e contribuições (maiores primeiro).
         """
         informados, avisos = self.validar(casa)
-        perfil = dict(self.tipicos)
+        perfil = self.perfil_de_casas_parecidas(informados)
         linha = pd.DataFrame([{**perfil, **informados}])
         X = criar_features(linha)[self.features]
 
