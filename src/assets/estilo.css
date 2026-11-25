@@ -1,0 +1,143 @@
+/* Efeito "glass" (vidro fosco) com a paleta do Kaggle.
+   Azul Kaggle #20BEFF sobre um fundo azul-marinho profundo, texto branco. */
+
+:root {
+  --kaggle: 32, 190, 255;
+  --violeta: 110, 90, 230;
+  --vidro: rgba(255, 255, 255, 0.05);
+  --vidro-forte: rgba(255, 255, 255, 0.09);
+  --borda: rgba(255, 255, 255, 0.13);
+  --desfoque: blur(18px) saturate(160%);
+  --sombra: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Fundo: manchas de luz azul Kaggle e violeta sobre o marinho, paradas ao rolar */
+[data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(circle at 10% 15%, rgba(var(--kaggle), 0.35), transparent 40%),
+    radial-gradient(circle at 90% 25%, rgba(var(--violeta), 0.35), transparent 42%),
+    radial-gradient(circle at 50% 100%, rgba(var(--kaggle), 0.22), transparent 50%),
+    #0a0f1e;
+  background-attachment: fixed;
+}
+
+/* Topo e rodapé transparentes, para o fundo aparecer */
+[data-testid="stHeader"],
+[data-testid="stBottom"],
+[data-testid="stBottom"] > div {
+  background: transparent;
+}
+
+/* Placas de vidro: mensagens do chat, containers com borda, formulários, expanders */
+[data-testid="stChatMessage"],
+[data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]),
+[data-testid="stForm"],
+[data-testid="stExpander"] details {
+  background: var(--vidro);
+  backdrop-filter: var(--desfoque);
+  -webkit-backdrop-filter: var(--desfoque);
+  border: 1px solid var(--borda) !important;
+  border-radius: 18px;
+  box-shadow: var(--sombra);
+}
+[data-testid="stChatMessage"] {
+  padding: 1rem 1.2rem;
+}
+
+/* Caixa de digitar a pergunta */
+[data-testid="stChatInput"] {
+  background: var(--vidro-forte);
+  backdrop-filter: var(--desfoque);
+  -webkit-backdrop-filter: var(--desfoque);
+  border: 1px solid var(--borda);
+  border-radius: 18px;
+}
+[data-testid="stChatInput"] textarea {
+  background: transparent;
+}
+
+/* Barra lateral: vidro com um toque do azul Kaggle */
+[data-testid="stSidebar"] {
+  background: rgba(var(--kaggle), 0.08);
+  backdrop-filter: var(--desfoque);
+  -webkit-backdrop-filter: var(--desfoque);
+  border-right: 1px solid var(--borda);
+}
+[data-testid="stSidebarContent"] {
+  background: transparent;
+}
+
+/* Métricas nativas como blocos de vidro */
+[data-testid="stMetric"] {
+  background: var(--vidro);
+  border: 1px solid var(--borda);
+  border-radius: 16px;
+  padding: 0.9rem 1.1rem;
+  box-shadow: var(--sombra);
+}
+[data-testid="stMetricValue"] {
+  color: rgb(var(--kaggle));
+}
+
+/* Título de cada página */
+.hero {
+  text-align: center;
+  padding: 1.6rem 1rem 0.6rem;
+}
+.hero h1 {
+  font-size: 2.6rem;
+  letter-spacing: 0.04em;
+  margin: 0;
+  background: linear-gradient(90deg, #ffffff, rgb(var(--kaggle)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero p {
+  opacity: 0.75;
+  margin: 0.4rem auto 0;
+  max-width: 760px;
+}
+
+/* Cartão de preço */
+.price-card {
+  background: linear-gradient(135deg, rgba(var(--kaggle), 0.22), rgba(var(--violeta), 0.18));
+  backdrop-filter: var(--desfoque);
+  -webkit-backdrop-filter: var(--desfoque);
+  border: 1px solid rgba(var(--kaggle), 0.45);
+  border-radius: 20px;
+  padding: 1.4rem 1.6rem;
+  box-shadow: var(--sombra);
+}
+.price-card .label {
+  font-size: 0.9rem;
+  opacity: 0.8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.price-card .price {
+  font-size: 2.8rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.price-card .range {
+  opacity: 0.8;
+  margin-top: 0.3rem;
+}
+
+/* Etiquetas (modelo, características) */
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.7rem;
+  margin: 0.15rem 0.2rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--kaggle), 0.5);
+  background: rgba(var(--kaggle), 0.12);
+  font-size: 0.85rem;
+}
+
+/* Conteúdo quase na largura toda */
+[data-testid="stMainBlockContainer"] {
+  max-width: 1400px;
+  padding: 2.5rem 2rem 1rem;
+}

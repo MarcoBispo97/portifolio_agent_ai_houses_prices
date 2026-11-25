@@ -1,0 +1,24 @@
+# Tema escuro do app (src/app.py) com a paleta do Kaggle:
+#   primária  azul Kaggle    #20BEFF
+#   fundo     azul-marinho   #0A0F1E
+#   texto     branco gelo    #F0EFEC
+# O efeito glass fica em src/assets/estilo.css.
+
+[theme]
+base = "dark"
+primaryColor = "#20BEFF"
+backgroundColor = "#0A0F1E"
+secondaryBackgroundColor = "#111A2E"
+textColor = "#F0EFEC"
+borderColor = "#24304A"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#0D1628"
+secondaryBackgroundColor = "#14213A"
+textColor = "#F0EFEC"
+primaryColor = "#20BEFF"
+borderColor = "#24304A"
+
+[browser]
+gatherUsageStats = false
