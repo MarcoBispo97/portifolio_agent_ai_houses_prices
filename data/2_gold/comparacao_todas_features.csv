@@ -1,0 +1,14 @@
+modelo,tipo,cv_rmse,cv_desvio,segundos
+Blend(XGBoost+Lasso),blend,0.1086,0.00897,14.54927
+Blend(XGBoost+GradientBoosting+CatBoost),blend,0.1108,0.00972,37.64652
+Blend(GradientBoosting+CatBoost),blend,0.1112,0.00949,23.58528
+Blend(XGBoost+GradientBoosting),blend,0.11124,0.00983,19.85992
+Blend(XGBoost+CatBoost),blend,0.11126,0.0098,31.84783
+XGBoost,arvore,0.11246,0.01014,14.06123
+GradientBoosting,arvore,0.11258,0.00943,5.79869
+CatBoost,arvore,0.1126,0.00939,17.7866
+Lasso,linear,0.11384,0.00919,0.48804
+ElasticNet,linear,0.11397,0.00884,0.56365
+Ridge,linear,0.11503,0.00875,0.33168
+LightGBM,arvore,0.11524,0.01021,4.47223
+RandomForest,arvore,0.12848,0.01195,3.56923

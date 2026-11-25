@@ -1,0 +1,57 @@
+{
+  "nome_modelo": "Blend(Ridge+XGBoost)",
+  "melhor_com_todas": "Blend(XGBoost+Lasso)",
+  "treinado_em": "2026-11-24T21:17:48",
+  "n_casas": 1458,
+  "n_treino": 1166,
+  "n_teste": 292,
+  "n_features_disponiveis": 85,
+  "entradas": [
+    "OverallQual",
+    "GrLivArea",
+    "Neighborhood",
+    "BsmtFinSF1",
+    "OverallCond"
+  ],
+  "features": [
+    "OverallQual",
+    "GrLivArea",
+    "Neighborhood",
+    "BsmtFinSF1",
+    "OverallCond",
+    "QualityLivingArea"
+  ],
+  "cv_rmse": 0.14485147861292627,
+  "cv_rmse_todas": 0.10860064287745246,
+  "teste": {
+    "rmsle": 0.13758019906285085,
+    "rmse_usd": 23988.355332073057,
+    "mae_usd": 17309.301236789852,
+    "mape": 0.1034564894971841,
+    "r2": 0.8958237519341974
+  },
+  "teste_todas_features": {
+    "rmsle": 0.10811520860714269,
+    "rmse_usd": 17661.809234923792,
+    "mae_usd": 12617.514949405839,
+    "mape": 0.0765189040484563,
+    "r2": 0.9435273529610786
+  },
+  "preco_base": 164170.38638738968,
+  "parametros": {
+    "Ridge": {
+      "alpha": 1
+    },
+    "Lasso": {
+      "alpha": 0.0001
+    },
+    "ElasticNet": {
+      "alpha": 0.0003,
+      "l1_ratio": 0.3
+    }
+  },
+  "intervalo": [
+    0.1,
+    0.9
+  ]
+}

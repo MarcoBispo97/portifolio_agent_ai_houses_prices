@@ -1,0 +1,7 @@
+feature,rotulo,shap_medio_abs,efeito_tipico_pct
+GrLivArea,Área útil acima do solo (pés²),0.13971,14.99
+OverallQual,Qualidade geral (1-10),0.1312,14.02
+Neighborhood,Bairro,0.08614,9.0
+BsmtFinSF1,Área acabada do porão (pés²),0.05455,5.61
+OverallCond,Estado de conservação (1-10),0.03448,3.51
+QualityLivingArea,Qualidade x área útil,0.01986,2.01
