@@ -62,16 +62,19 @@ def tabela_contribuicoes(previsao: Previsao) -> pd.DataFrame:
     )
 
 
-def mostrar_previsao(previsao: Previsao, chave: str) -> None:
+def mostrar_previsao(previsao: Previsao, chave: str, com_grafico: bool = True) -> None:
     """Cascata + tabela + entradas de uma previsão.
 
     Args:
         previsao: Saída de ``PreditorDePreco.prever``.
         chave: Chave única do gráfico (o Streamlit exige quando o gráfico se repete).
+        com_grafico: ``False`` mostra só a tabela e as entradas (no chat, a cascata já
+            aparece na própria mensagem).
     """
     for aviso in previsao.avisos:
         st.warning(aviso)
-    st.plotly_chart(cascata_shap(previsao), width="stretch", key=chave)
+    if com_grafico:
+        st.plotly_chart(cascata_shap(previsao), width="stretch", key=chave)
     aba_tabela, aba_entradas = st.tabs(["Tabela de contribuições", "Entradas usadas"])
     with aba_tabela:
         st.dataframe(tabela_contribuicoes(previsao), hide_index=True, width="stretch")

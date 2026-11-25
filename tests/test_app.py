@@ -1,5 +1,7 @@
 """Páginas do Streamlit rodando sem navegador e sem LLM: abrem sem erro."""
 
+import json
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -31,6 +33,30 @@ def test_pagina_do_modelo_abre_todas_as_abas():
     assert not app.exception
     assert len(app.metric) == 5
     assert app.metric[3].label == "R² em casas novas"
+
+
+def test_chat_mostra_a_cascata_shap_na_propria_mensagem(monkeypatch):
+    from ml.preditor import PreditorDePreco
+
+    monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")  # o cliente é criado, mas não é chamado
+    preditor = PreditorDePreco.carregar()
+    cenarios = [preditor.prever({"OverallQual": q, "GrLivArea": 2000}) for q in (5, 8)]
+    consultas = [
+        {"tool": "prever_preco", "entrada": "", "resultado": p, "retorno": "", "erro": None}
+        for p in cenarios
+    ]
+    app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
+    app.session_state["mensagens"] = [
+        {"role": "user", "content": "Compare qualidade 5 e 8"},
+        {"role": "assistant", "content": "Comparação:", "consultas": consultas},
+    ]
+    app.run()
+    assert not app.exception
+    graficos = app.get("plotly_chart")
+    assert len(graficos) == 2  # uma cascata por cenário, na mensagem (e não no expander)
+    assert all(g.proto.id.split("-")[-1].startswith("shap_chat_") for g in graficos)
+    titulo = json.loads(graficos[1].proto.spec)["layout"]["title"]["text"]
+    assert titulo.startswith("Cenário 2: US$ ")
 
 
 def test_assistente_pede_a_chave_quando_falta(monkeypatch):

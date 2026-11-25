@@ -11,12 +11,14 @@ from groq import BadRequestError, Groq, RateLimitError
 from agente import AgenteCasas, explicar_limite
 from componentes import mostrar_previsao, titulo
 from config import carregar_config
+from graficos import cascata_shap, dolar
 from ml.features import rotulo
 from ml.preditor import ModeloNaoTreinado, Previsao
 from recursos import obter_banco, obter_preditor, versao_da_gold
 from tools import Recursos
 
 AVATARES = {"assistant": "🏠", "user": "🧑"}
+MAX_GRAFICOS_LADO_A_LADO = 2  # comparação de cenários: até 2 cascatas por linha
 EXEMPLOS = [
     "Quanto vale uma casa de qualidade 8, com 2.000 pés² de área útil, em Northridge Heights?",
     "E se a qualidade fosse 5?",
@@ -44,6 +46,27 @@ def criar_agente(versao: float, llm: tuple) -> AgenteCasas:
     return AgenteCasas(recursos, cliente, modelo, temperatura, max_passos)
 
 
+def mostrar_shap(consultas: list[dict], indice: int) -> None:
+    """Mostra a cascata SHAP de cada previsão direto na mensagem do chat.
+
+    Com mais de uma previsão (comparação de cenários), os gráficos ficam lado a lado.
+
+    Args:
+        consultas: Ferramentas usadas numa resposta (``Resposta.consultas``).
+        indice: Posição da mensagem no chat (para chaves únicas dos gráficos).
+    """
+    previsoes = [c["resultado"] for c in consultas if isinstance(c["resultado"], Previsao)]
+    if not previsoes:
+        return
+    colunas = st.columns(min(len(previsoes), MAX_GRAFICOS_LADO_A_LADO))
+    for i, previsao in enumerate(previsoes):
+        with colunas[i % len(colunas)]:
+            grafico = cascata_shap(previsao)
+            if len(previsoes) > 1:
+                grafico.update_layout(title_text=f"Cenário {i + 1}: {dolar(previsao.preco)}")
+            st.plotly_chart(grafico, width="stretch", key=f"shap_chat_{indice}_{i}")
+
+
 def mostrar_consultas(consultas: list[dict], indice: int) -> None:
     """Mostra cada ferramenta usada, para o usuário conferir de onde veio a resposta.
 
@@ -65,8 +88,8 @@ def mostrar_consultas(consultas: list[dict], indice: int) -> None:
 
             if consulta["erro"]:
                 st.warning(consulta["erro"])
-            elif isinstance(consulta["resultado"], Previsao):
-                mostrar_previsao(consulta["resultado"], chave=f"shap_{indice}_{i}")
+            elif isinstance(consulta["resultado"], Previsao):  # a cascata já está na mensagem
+                mostrar_previsao(consulta["resultado"], f"shap_{indice}_{i}", com_grafico=False)
             elif consulta["tool"] == "consultar_dados":
                 st.dataframe(consulta["resultado"], hide_index=True)
             else:
@@ -120,6 +143,7 @@ if "mensagens" not in st.session_state:
 for indice, mensagem in enumerate(st.session_state.mensagens):
     with st.chat_message(mensagem["role"], avatar=AVATARES[mensagem["role"]]):
         st.markdown(mensagem["content"])
+        mostrar_shap(mensagem.get("consultas", []), indice)
         mostrar_consultas(mensagem.get("consultas", []), indice)
 
 pergunta = st.chat_input("Descreva uma casa ou pergunte sobre preços...")
@@ -146,7 +170,9 @@ if pergunta:
             except Exception as erro:  # falha de rede ou da API do Groq
                 texto, consultas = f"Não foi possível falar com o modelo: {erro}", []
         st.markdown(texto)
-        mostrar_consultas(consultas, len(st.session_state.mensagens) + 1)
+        indice = len(st.session_state.mensagens) + 1
+        mostrar_shap(consultas, indice)
+        mostrar_consultas(consultas, indice)
 
     st.session_state.mensagens += [
         {"role": "user", "content": pergunta},
