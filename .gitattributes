@@ -1,0 +1,6 @@
+# Texto com LF no repositório (o Git converte para o padrão do sistema no checkout)
+* text=auto
+
+# Binários
+*.joblib binary
+*.png binary

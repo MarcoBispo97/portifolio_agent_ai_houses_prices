@@ -1,0 +1,27 @@
+# Ambiente virtual
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Segredos (chave da API)
+.env
+
+# As camadas bronze, silver e gold VÃO para o git (são pequenas): o app funciona logo
+# depois do `pip install`, sem rodar o notebook nem o treino.
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Configurações locais do editor (Claude Code)
+.claude/

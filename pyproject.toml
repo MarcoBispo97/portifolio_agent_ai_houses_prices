@@ -1,0 +1,29 @@
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.pytest.ini_options]
+# Testes sem LLM e sem internet: rodam em segundos e não gastam tokens.
+pythonpath = [".", "src", "EDA"]          # mesmos imports do app (+ util_etl e tests.conftest)
+testpaths = ["src/tools", "tests"]       # teste de cada tool na pasta dela + testes gerais
+python_files = ["test_*.py"]
+addopts = "--import-mode=importlib -q"   # permite vários test_tool.py com o mesmo nome
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "*.ipynb"]
+
+[tool.ruff.lint]
+# E/W: pycodestyle | F: pyflakes | I: isort | B: bugbear | UP: pyupgrade | D: docstrings
+select = ["E", "W", "F", "I", "B", "UP", "D"]
+# D107: em Google Style os argumentos do __init__ ficam na docstring da classe
+ignore = ["D107"]
+
+[tool.ruff.lint.per-file-ignores]
+# Testes: o nome do teste já diz o que ele confere, docstring é opcional
+"**/test_*.py" = ["D"]
+"tests/conftest.py" = ["D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
