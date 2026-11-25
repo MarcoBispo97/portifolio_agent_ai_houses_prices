@@ -1,0 +1,274 @@
+"""Preço de uma casa + o porquê: o modelo da camada gold e a explicação SHAP.
+
+Do log para dólares
+-------------------
+O modelo prevê ``log1p(preço)`` e o SHAP divide esse valor: ``log_preço = base + soma(shap_i)``.
+Cada contribuição aparece de dois jeitos:
+
+* ``efeito_pct = exp(shap_i) - 1``: a característica multiplica o preço por ``1 + efeito_pct``
+  (o preço é ``preço_base x produto(1 + efeito_pct)``, uma identidade exata);
+* ``efeito_usd = shap_i x inclinação``, em que a inclinação é a secante de ``exp`` entre a
+  base e a previsão. Os efeitos em dólares somam ``preço - preço_base``, então o gráfico
+  cascata fecha no preço previsto.
+
+O SHAP linear é exato; o XGBoost calcula em float32, então a parte dele fecha com ~1e-5 do
+log do preço (centavos, no máximo cerca de um dólar numa casa de US$ 200 mil).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+
+from config import ARQUIVO_MODELO, CONFIG
+from ml.explicar import ExplicadorShap
+from ml.features import criar_features, rotulo, significado
+
+OUTRAS_FEATURES = "Outras features"
+
+
+class ModeloNaoTreinado(FileNotFoundError):
+    """A camada gold ainda não tem modelo: rode ``python src/treinar.py``."""
+
+
+@dataclass
+class Previsao:
+    """Preço previsto de uma casa e as contribuições SHAP que o explicam."""
+
+    preco: float
+    minimo: float
+    maximo: float
+    preco_base: float
+    contribuicoes: list[dict]
+    informados: dict
+    assumidos: dict
+    avisos: list[str] = field(default_factory=list)
+
+    def para_llm(self) -> dict:
+        """Versão compacta e arredondada para o LLM (ele lê JSON, não o gráfico).
+
+        Returns:
+            Preço, faixa, base, contribuições em dólares e %, entradas e avisos.
+        """
+        return {
+            "preco_previsto_usd": round(self.preco),
+            "faixa_provavel_usd": [round(self.minimo), round(self.maximo)],
+            "preco_base_usd": round(self.preco_base),
+            "contribuicoes": [
+                {
+                    "caracteristica": c["rotulo"],
+                    "valor": c["valor"],
+                    "efeito_usd": round(c["efeito_usd"]),
+                    "efeito_pct": round(c["efeito_pct"], 1),
+                }
+                for c in self.contribuicoes
+            ],
+            "informados_pelo_usuario": self.informados,
+            "assumidos_de_casas_parecidas": self.assumidos,
+            "avisos": self.avisos,
+        }
+
+
+def inclinacao_secante(base: float, previsao: float) -> float:
+    """Dólares por unidade de log entre a base e a previsão (secante de ``expm1``).
+
+    Args:
+        base: Base em log do preço.
+        previsao: Previsão em log do preço.
+
+    Returns:
+        ``(expm1(previsao) - expm1(base)) / (previsao - base)``, ou a derivada
+        ``exp(base)`` quando as duas são (quase) iguais.
+    """
+    distancia = previsao - base
+    if abs(distancia) < 1e-9:
+        return float(np.exp(base))
+    return float((np.expm1(previsao) - np.expm1(base)) / distancia)
+
+
+class PreditorDePreco:
+    """Carrega o modelo da gold uma vez e precifica casas descritas por poucos campos.
+
+    Args:
+        pacote: Conteúdo de ``data/2_gold/modelo.joblib`` (gravado por ``src/treinar.py``).
+        top_contribuicoes: Contribuições mostradas uma a uma; o resto é somado.
+    """
+
+    def __init__(self, pacote: dict, top_contribuicoes: int | None = None):
+        self.pacote = pacote
+        self.modelo = pacote["modelo"]
+        self.nome_modelo = pacote["nome_modelo"]
+        self.features = pacote["features"]
+        self.esquema = pacote["esquema_entradas"]
+        self.tipicos = pacote["tipicos"]
+        self.residuo_baixo, self.residuo_alto = pacote["quantis_residuos"]
+        self.top = top_contribuicoes or CONFIG["explicacao"]["top_contribuicoes"]
+        self.explicador = ExplicadorShap(self.modelo, pacote["fundo"])
+
+    @classmethod
+    def carregar(cls, arquivo: Path = ARQUIVO_MODELO) -> PreditorDePreco:
+        """Lê o modelo da camada gold.
+
+        Args:
+            arquivo: O ``modelo.joblib``.
+
+        Returns:
+            Preditor pronto.
+
+        Raises:
+            ModeloNaoTreinado: Se o arquivo não existir.
+        """
+        if not arquivo.exists():
+            raise ModeloNaoTreinado(f"{arquivo.name} não encontrado: rode `python src/treinar.py`.")
+        return cls(joblib.load(arquivo))
+
+    def validar(self, casa: dict) -> tuple[dict, list[str]]:
+        """Confere os campos informados e converte para os tipos guardados.
+
+        Valores vazios (``None``, ``""``) significam "não informado".
+
+        Args:
+            casa: ``{coluna: valor}``, ex.: ``{"GrLivArea": 1800, "Neighborhood": "NAmes"}``.
+
+        Returns:
+            ``(entradas limpas, avisos)``; valores fora da faixa do treino só geram aviso,
+            porque o modelo ainda responde (com menos confiança).
+
+        Raises:
+            ValueError: Campo desconhecido, número inválido ou categoria desconhecida. A
+                mensagem lista o que é aceito, para o LLM corrigir a chamada.
+        """
+        limpas, avisos, erros = {}, [], []
+        for coluna, valor in casa.items():
+            if valor is None or valor == "":
+                continue
+            spec = self.esquema.get(coluna)
+            if spec is None:
+                erros.append(f"campo desconhecido '{coluna}' (aceitos: {', '.join(self.esquema)})")
+                continue
+            if spec["tipo"] == "numero":
+                try:
+                    numero = float(valor)
+                except (TypeError, ValueError):
+                    erros.append(f"{coluna} deve ser um número, veio {valor!r}")
+                    continue
+                if not spec["min"] <= numero <= spec["max"]:
+                    avisos.append(
+                        f"{spec['rotulo']} = {numero:g} está fora da faixa do treino "
+                        f"({spec['min']:g} a {spec['max']:g}): a estimativa é menos confiável."
+                    )
+                limpas[coluna] = numero
+            else:
+                achado = {str(c).lower(): c for c in spec["opcoes"]}.get(str(valor).lower())
+                if achado is None:
+                    opcoes = ", ".join(
+                        c if significado(coluna, c) == c else f"{c} ({significado(coluna, c)})"
+                        for c in spec["opcoes"]
+                    )
+                    erros.append(f"{coluna}={valor!r} não é válido; use um destes: {opcoes}")
+                    continue
+                limpas[coluna] = achado
+        if erros:
+            raise ValueError("; ".join(erros))
+        return limpas, avisos
+
+    def prever(self, casa: dict) -> Previsao:
+        """Prevê o preço e explica com SHAP.
+
+        Args:
+            casa: Campos da casa; os que faltam recebem o valor típico de Ames.
+
+        Returns:
+            Preço, faixa provável, base e contribuições (maiores primeiro).
+        """
+        informados, avisos = self.validar(casa)
+        perfil = dict(self.tipicos)
+        linha = pd.DataFrame([{**perfil, **informados}])
+        X = criar_features(linha)[self.features]
+
+        log_preco = float(self.modelo.predict(X)[0])
+        base, valores_shap = self.explicador.explicar(X)
+        inclinacao = inclinacao_secante(base, log_preco)
+
+        contribuicoes = []
+        for feature, valor in valores_shap.iloc[0].items():
+            mostrado = linha[feature].iloc[0] if feature in linha else X[feature].iloc[0]
+            contribuicoes.append(
+                {
+                    "feature": feature,
+                    "rotulo": rotulo(feature),
+                    "valor": self._exibir(feature, mostrado),
+                    "shap": float(valor),
+                    "efeito_usd": float(valor) * inclinacao,
+                    "efeito_pct": float(np.expm1(valor) * 100),
+                }
+            )
+        contribuicoes.sort(key=lambda c: abs(c["shap"]), reverse=True)
+        contribuicoes = self._agrupar_pequenas(contribuicoes, inclinacao)
+
+        return Previsao(
+            preco=float(np.expm1(log_preco)),
+            minimo=float(np.expm1(log_preco + self.residuo_baixo)),
+            maximo=float(np.expm1(log_preco + self.residuo_alto)),
+            preco_base=float(np.expm1(base)),
+            contribuicoes=contribuicoes,
+            informados={
+                self.esquema[c]["rotulo"]: self._exibir(c, v) for c, v in informados.items()
+            },
+            assumidos={
+                self.esquema[c]["rotulo"]: self._exibir(c, perfil[c])
+                for c in self.esquema
+                if c not in informados
+            },
+            avisos=avisos,
+        )
+
+    def _agrupar_pequenas(self, contribuicoes: list[dict], inclinacao: float) -> list[dict]:
+        """Mantém as ``top`` maiores contribuições e soma o resto numa linha.
+
+        Args:
+            contribuicoes: Todas as contribuições, maiores primeiro.
+            inclinacao: Dólares por unidade de log (veja ``inclinacao_secante``).
+
+        Returns:
+            No máximo ``top + 1`` contribuições.
+        """
+        if len(contribuicoes) <= self.top + 1:
+            return contribuicoes
+        cabeca, cauda = contribuicoes[: self.top], contribuicoes[self.top :]
+        resto = sum(c["shap"] for c in cauda)
+        cabeca.append(
+            {
+                "feature": OUTRAS_FEATURES,
+                "rotulo": f"{OUTRAS_FEATURES} ({len(cauda)})",
+                "valor": "",
+                "shap": resto,
+                "efeito_usd": resto * inclinacao,
+                "efeito_pct": float(np.expm1(resto) * 100),
+            }
+        )
+        return cabeca
+
+    def _exibir(self, feature: str, valor) -> str:
+        """Valor como o usuário lê: ``"NridgHt (Northridge Heights)"``, ``"1.800"``...
+
+        Args:
+            feature: Nome da coluna.
+            valor: Valor bruto ou calculado.
+
+        Returns:
+            Texto curto.
+        """
+        if isinstance(valor, str):
+            sentido = significado(feature, valor)
+            return valor if sentido == valor else f"{valor} ({sentido})"
+        numero = float(valor)
+        if numero.is_integer():
+            if feature.startswith(("Year", "Yr")):
+                return f"{int(numero)}"
+            return f"{int(numero):,}".replace(",", ".")
+        return f"{numero:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
