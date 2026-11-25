@@ -150,6 +150,7 @@ CANDIDATOS = {
             depth=5,
             random_seed=SEMENTE,
             verbose=0,
+            allow_writing_files=False,  # não cria a pasta catboost_info/
         ),
     ),
 }
