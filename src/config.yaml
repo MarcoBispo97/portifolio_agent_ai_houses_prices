@@ -1,0 +1,19 @@
+# Configuração da Valora (o app aplica as mudanças na próxima pergunta).
+versao: 2.0.0
+
+modelo:
+  nome: openai/gpt-oss-120b  # modelo do Groq com tool calling
+  temperatura: 0             # 0 = menos variação (não garante resposta idêntica); até 2 = mais variadas
+  max_passos: 5              # chamadas às ferramentas por pergunta
+  mensagens_historico: 4     # últimas mensagens enviadas ao modelo (4 = 2 perguntas e 2 respostas; 0 = nenhuma)
+
+treino:                      # usado pelo src/treinar.py (silver -> gold); retreine depois de mudar
+  tamanho_teste: 0.2         # parte das casas separada antes de tudo para medir o erro final
+  folds_cv: 5                # folds da validação cruzada usada para comparar modelos
+  semente: 42                # mesma semente = mesma divisão e mesmos resultados
+  n_entradas: 5              # características da casa que o usuário informa (e o modelo usa)
+  candidatas: 8              # características mais importantes (SHAP) testadas na seleção forward
+
+explicacao:
+  top_contribuicoes: 8       # contribuições SHAP mostradas uma a uma; o resto vira "outras features"
+  intervalo: [0.1, 0.9]      # quantis dos erros no teste usados na "faixa provável" de preço
