@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from ml.features import criar_features, entradas_brutas, features_das_entradas
+from ml.features import criar_features, entradas_brutas, features_das_entradas, ler_silver
 
 
 def linha_silver(**mudancas) -> pd.DataFrame:
@@ -74,3 +74,9 @@ def test_feature_criada_so_entra_com_todas_as_dependencias():
         "OverallQual",
         "Neighborhood",
     ]
+
+
+def test_ler_silver_mantem_a_categoria_none(tmp_path):
+    caminho = tmp_path / "silver.csv"
+    pd.DataFrame({"GarageType": ["None", "Attchd"], "LotArea": [1, 2]}).to_csv(caminho, index=False)
+    assert ler_silver(caminho)["GarageType"].tolist() == ["None", "Attchd"]

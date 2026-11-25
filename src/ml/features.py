@@ -172,7 +172,10 @@ SIGNIFICADOS = {
 
 
 def ler_silver(caminho) -> pd.DataFrame:
-    """Lê o CSV da camada silver.
+    """Lê o CSV da silver mantendo a categoria ``"None"`` (o pandas a lê como NaN por padrão).
+
+    Na silver, ``"None"`` significa "a casa não tem isso" (sem garagem, sem porão): é uma
+    categoria de verdade, não um valor faltante.
 
     Args:
         caminho: CSV da camada silver.
@@ -180,7 +183,7 @@ def ler_silver(caminho) -> pd.DataFrame:
     Returns:
         A tabela limpa.
     """
-    return pd.read_csv(caminho)
+    return pd.read_csv(caminho, keep_default_na=False, na_values=[""])
 
 
 def rotulo(feature: str) -> str:
