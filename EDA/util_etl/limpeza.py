@@ -1,0 +1,194 @@
+"""Limpeza encadeável da tabela de casas de Ames (bronze -> silver)."""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from .constantes import (
+    ALVO,
+    AUSENCIA_CATEGORICA,
+    AUSENCIA_NUMERICA,
+    CODIGOS_CATEGORICOS,
+    OUTLIER_AREA_MINIMA,
+    OUTLIER_PRECO_MAXIMO,
+)
+
+
+class LimparCasas:
+    """Limpa uma cópia da tabela bronze; todo método devolve ``self`` para encadear.
+
+    Cada mudança vai para ``self.registro`` (etapa, coluna, linhas afetadas), para o
+    notebook mostrar exatamente o que foi feito e quantas linhas cada etapa tocou.
+
+    Args:
+        df: DataFrame da bronze (não é alterado).
+
+    Example:
+        >>> silver = (
+        ...     LimparCasas(bronze)
+        ...     .preencher_ausencias()
+        ...     .imputar_por_grupo("LotFrontage", "Neighborhood")
+        ...     .df
+        ... )
+    """
+
+    def __init__(self, df: pd.DataFrame):
+        self.df = df.copy()
+        self.registro: list[dict] = []
+
+    def _registrar(self, etapa: str, coluna: str, linhas: int) -> None:
+        """Acrescenta uma entrada ao registro da limpeza.
+
+        Args:
+            etapa: Nome da etapa.
+            coluna: Coluna (ou regra) afetada.
+            linhas: Quantidade de linhas alteradas ou removidas.
+        """
+        self.registro.append({"etapa": etapa, "coluna": coluna, "linhas": int(linhas)})
+
+    def preencher_ausencias(
+        self,
+        categoricas: list[str] = AUSENCIA_CATEGORICA,
+        numericas: list[str] = AUSENCIA_NUMERICA,
+    ) -> LimparCasas:
+        """Transforma "NA = não tem" em ``"None"`` (categorias) ou ``0`` (áreas, contagens).
+
+        Args:
+            categoricas: Colunas em que NA significa ausência.
+            numericas: Colunas numéricas em que NA significa zero.
+
+        Returns:
+            ``self``.
+        """
+        for coluna in categoricas:
+            nulos = self.df[coluna].isna().sum()
+            self.df[coluna] = self.df[coluna].astype("object").fillna("None")
+            self._registrar("ausência -> 'None'", coluna, nulos)
+        for coluna in numericas:
+            nulos = self.df[coluna].isna().sum()
+            self.df[coluna] = self.df[coluna].fillna(0)
+            self._registrar("ausência -> 0", coluna, nulos)
+        return self
+
+    def imputar_por_grupo(self, coluna: str, grupo: str) -> LimparCasas:
+        """Preenche nulos com a mediana do grupo (ex.: frente do terreno por bairro).
+
+        Casas do mesmo bairro têm terrenos parecidos, então a mediana do grupo é um palpite
+        bem melhor que a mediana geral. Grupos sem nenhum valor usam a geral.
+
+        Args:
+            coluna: Coluna numérica a imputar.
+            grupo: Coluna que define os grupos.
+
+        Returns:
+            ``self``.
+        """
+        nulos = self.df[coluna].isna().sum()
+        mediana_grupo = self.df.groupby(grupo)[coluna].transform("median")
+        self.df[coluna] = self.df[coluna].fillna(mediana_grupo).fillna(self.df[coluna].median())
+        self._registrar(f"mediana por {grupo}", coluna, nulos)
+        return self
+
+    def preencher_com(self, coluna: str, origem: str) -> LimparCasas:
+        """Preenche nulos com outra coluna (ex.: ano da garagem com o ano de construção).
+
+        Args:
+            coluna: Coluna com nulos.
+            origem: Coluna que fornece o valor.
+
+        Returns:
+            ``self``.
+        """
+        nulos = self.df[coluna].isna().sum()
+        self.df[coluna] = self.df[coluna].fillna(self.df[origem])
+        self._registrar(f"copiado de {origem}", coluna, nulos)
+        return self
+
+    def preencher_moda(self, coluna: str) -> LimparCasas:
+        """Preenche nulos com o valor mais frequente (para os raros nulos de verdade).
+
+        Args:
+            coluna: Coluna a preencher.
+
+        Returns:
+            ``self``.
+        """
+        nulos = self.df[coluna].isna().sum()
+        self.df[coluna] = self.df[coluna].fillna(self.df[coluna].mode()[0])
+        self._registrar("moda", coluna, nulos)
+        return self
+
+    def codigos_como_categoria(self, colunas: list[str] = CODIGOS_CATEGORICOS) -> LimparCasas:
+        """Converte códigos numéricos que são categorias (ex.: ``MSSubClass``) em texto.
+
+        Args:
+            colunas: Colunas a converter.
+
+        Returns:
+            ``self``.
+        """
+        for coluna in colunas:
+            self.df[coluna] = "MS" + self.df[coluna].astype(int).astype(str)
+            self._registrar("código numérico -> categoria", coluna, len(self.df))
+        return self
+
+    def remover_outliers(
+        self,
+        area_minima: float = OUTLIER_AREA_MINIMA,
+        preco_maximo: float = OUTLIER_PRECO_MAXIMO,
+    ) -> LimparCasas:
+        """Remove as casas enormes vendidas a preço muito baixo (vendas parciais, De Cock).
+
+        Args:
+            area_minima: Área útil (pés²) acima da qual a casa é suspeita.
+            preco_maximo: Preço abaixo do qual a casa suspeita é removida.
+
+        Returns:
+            ``self``.
+        """
+        mascara = (self.df["GrLivArea"] > area_minima) & (self.df[ALVO] < preco_maximo)
+        self.df = self.df.loc[~mascara].reset_index(drop=True)
+        self._registrar("outlier removido", "GrLivArea > 4000 e SalePrice < 300 mil", mascara.sum())
+        return self
+
+    def inteiros(self) -> LimparCasas:
+        """Guarda como inteiro as colunas float que só têm inteiros (eram float pelos nulos).
+
+        Returns:
+            ``self``.
+        """
+        for coluna in self.df.select_dtypes("number").columns:
+            valores = self.df[coluna]
+            if valores.notna().all() and (valores % 1 == 0).all():
+                self.df[coluna] = valores.astype("int64")
+        return self
+
+    def relatorio(self) -> pd.DataFrame:
+        """Registro da limpeza em tabela (etapa, coluna, linhas).
+
+        Returns:
+            Uma linha por mudança.
+        """
+        return pd.DataFrame(self.registro)
+
+
+def limpar(bronze: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Roda a limpeza completa bronze -> silver, na ordem usada pelo notebook.
+
+    Args:
+        bronze: Tabela bruta, como veio do Kaggle.
+
+    Returns:
+        ``(tabela silver, registro da limpeza)``.
+    """
+    limpeza = (
+        LimparCasas(bronze)
+        .preencher_ausencias()
+        .imputar_por_grupo("LotFrontage", "Neighborhood")
+        .preencher_com("GarageYrBlt", "YearBuilt")
+        .preencher_moda("Electrical")
+        .codigos_como_categoria()
+        .remover_outliers()
+        .inteiros()
+    )
+    return limpeza.df, limpeza.relatorio()
