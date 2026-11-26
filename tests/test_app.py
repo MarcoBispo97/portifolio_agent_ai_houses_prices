@@ -99,6 +99,41 @@ def test_no_deploy_a_chave_vem_do_cofre_de_segredos(monkeypatch):
     assert os.environ["GROQ_API_KEY"] == "chave-do-cofre"
 
 
+@pytest.mark.parametrize(
+    "segredos",
+    [
+        {"groq_api_key": "chave-do-cofre"},  # minúsculas
+        {"groq": {"GROQ_API_KEY": "chave-do-cofre"}},  # dentro de uma seção [groq]
+    ],
+)
+def test_chave_colada_em_formato_comum_tambem_funciona(monkeypatch, segredos):
+    import dotenv
+
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
+    for nome, valor in segredos.items():
+        app.secrets[nome] = valor
+    app.run()
+    assert not app.exception
+    assert not app.error
+    assert os.environ["GROQ_API_KEY"] == "chave-do-cofre"
+
+
+def test_sem_a_chave_o_aviso_lista_so_os_nomes_dos_segredos(monkeypatch):
+    import dotenv
+
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
+    app.secrets["OUTRA_CHAVE"] = "valor-secreto"
+    app.run()
+    assert "GROQ_API_KEY" in app.error[0].value
+    legenda = " ".join(c.value for c in app.caption)
+    assert "OUTRA_CHAVE" in legenda
+    assert "valor-secreto" not in legenda  # nunca mostra o valor
+
+
 def test_assistente_pede_a_chave_quando_falta(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     app = abrir("assistente.py")

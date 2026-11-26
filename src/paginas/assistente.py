@@ -149,6 +149,11 @@ if not os.getenv("GROQ_API_KEY"):  # só esta página precisa da chave
         'Streamlit Cloud: Settings → Secrets → `GROQ_API_KEY = "gsk_..."`. '
         "O simulador e a página do modelo funcionam sem ela."
     )
+    nomes = st.session_state.get("_nomes_dos_segredos", [])  # só nomes, nunca os valores
+    if nomes:
+        st.caption(f"Segredos encontrados no deploy: {', '.join(nomes)}. Nenhum é a GROQ_API_KEY.")
+    else:
+        st.caption("Nenhum segredo no deploy: o campo Secrets está vazio ou não foi salvo.")
     st.stop()
 
 config = carregar_config()

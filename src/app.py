@@ -25,19 +25,59 @@ ESTILO = PASTA_SRC / "assets" / "estilo.css"
 SEGREDOS = ["GROQ_API_KEY"]
 
 
+def ler_segredos() -> dict:
+    """Todos os segredos do deploy num dicionário plano (seções viram ``seção.nome``).
+
+    Returns:
+        ``{nome: valor}``; vazio quando não há ``secrets.toml`` (ex.: rodando local).
+    """
+    try:
+        itens = dict(st.secrets)
+    except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
+        return {}
+    planos = {}
+    for nome, valor in itens.items():
+        if isinstance(valor, dict) or hasattr(valor, "items"):  # seção, ex.: [groq]
+            planos |= {f"{nome}.{k}": v for k, v in dict(valor).items()}
+        else:
+            planos[nome] = valor
+    return planos
+
+
+def achar_segredo(segredos: dict, nome: str) -> str | None:
+    """Acha a chave pelo nome, sem diferenciar maiúsculas e também dentro de seções.
+
+    Aceita ``GROQ_API_KEY``, ``groq_api_key`` ou ``[groq] GROQ_API_KEY``: são erros comuns ao
+    colar no painel, e falhar por isso só deixaria o chat parado.
+
+    Args:
+        segredos: Saída de ``ler_segredos``.
+        nome: Nome procurado, ex.: ``"GROQ_API_KEY"``.
+
+    Returns:
+        O valor, ou ``None`` se não existir.
+    """
+    for chave, valor in segredos.items():
+        if chave.split(".")[-1].strip().upper() == nome and str(valor).strip():
+            return str(valor).strip()
+    return None
+
+
 def carregar_segredos() -> None:
     """Põe as chaves do ``st.secrets`` (deploy) nas variáveis de ambiente, se existirem.
 
     O ``.env`` local tem prioridade; sem ``.env`` nem segredos, a página do chat avisa.
     """
     load_dotenv(PASTA_SRC.parent / ".env", override=True)  # o .env vale mais que o terminal
+    segredos = None
     for nome in SEGREDOS:
         if os.getenv(nome):
             continue
-        try:
-            os.environ[nome] = st.secrets[nome]
-        except (KeyError, FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
-            pass  # sem secrets.toml (ex.: rodando local sem .env)
+        segredos = ler_segredos() if segredos is None else segredos
+        valor = achar_segredo(segredos, nome)
+        if valor:
+            os.environ[nome] = valor
+    st.session_state["_nomes_dos_segredos"] = sorted(ler_segredos())  # só nomes, p/ diagnóstico
 
 
 carregar_segredos()
