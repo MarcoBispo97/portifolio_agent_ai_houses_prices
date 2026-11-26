@@ -45,13 +45,19 @@ teste, teste_todas = metricas["teste"], metricas["teste_todas_features"]
 casas = obter_banco().casas
 
 blocos = st.columns(5)
-blocos[0].metric("Melhor modelo", metricas["nome_modelo"].replace("+", " + "))
+nome = metricas["nome_modelo"]
+if nome.startswith("Blend("):  # "Blend(Ridge+XGBoost)" não cabe no bloco: membros vão no delta
+    membros = nome.removeprefix("Blend(").removesuffix(")").replace("+", " + ")
+    blocos[0].metric("Melhor modelo", "Blend", membros, delta_color="off", delta_arrow="off")
+else:
+    blocos[0].metric("Melhor modelo", nome)
 blocos[1].metric("RMSLE no teste", numero(teste["rmsle"]), help="Métrica do Kaggle; menor é melhor")
 blocos[2].metric(
     "Erro típico (MAE)",
     dolar(teste["mae_usd"]),
     f"MAPE {numero(teste['mape'] * 100, 1)}%",
     delta_color="off",
+    delta_arrow="off",
 )
 blocos[3].metric("R² em casas novas", numero(teste["r2"], 3))
 blocos[4].metric(
@@ -59,6 +65,7 @@ blocos[4].metric(
     f"{len(metricas['entradas'])} de {metricas['n_features_disponiveis']}",
     f"RMSLE {numero(teste_todas['rmsle'])} com todas",
     delta_color="off",
+    delta_arrow="off",
 )
 
 aba_eda, aba_caracteristicas, aba_modelos, aba_teste = st.tabs(
