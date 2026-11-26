@@ -145,7 +145,9 @@ titulo(
 
 if not os.getenv("GROQ_API_KEY"):  # só esta página precisa da chave
     st.error(
-        "Defina a GROQ_API_KEY no arquivo `.env` (veja o README). As outras páginas funcionam."
+        "O chat precisa da `GROQ_API_KEY`. Rodando local: coloque no arquivo `.env`. No "
+        'Streamlit Cloud: Settings → Secrets → `GROQ_API_KEY = "gsk_..."`. '
+        "O simulador e a página do modelo funcionam sem ela."
     )
     st.stop()
 
