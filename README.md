@@ -1,5 +1,9 @@
 # Valora: avaliação de imóveis com IA explicável
 
+[![Abrir no Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://valora-ia.streamlit.app/)
+
+**App no ar:** https://valora-ia.streamlit.app/ (se estiver hibernando, clique em "Wake up" e aguarde ~30 s)
+
 Projeto de portfólio de ponta a ponta que junta **IA clássica** e **agente de IA**:
 
 - um modelo de regressão treinado com a base **House Prices** do Kaggle (Ames, Iowa) prevê o
