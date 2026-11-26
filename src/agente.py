@@ -65,6 +65,30 @@ def explicar_limite(erro: Exception) -> str:
     return "Recebi muitas perguntas em pouco tempo (limite por minuto do modelo)." + quando
 
 
+TAMANHO_CHAVE_GROQ = 56  # "gsk_" + 52 caracteres
+
+
+def explicar_chave_recusada(chave: str) -> str:
+    """Explica por que o Groq recusou a chave, sem nunca mostrar a chave.
+
+    Mostra só se ela começa com ``gsk_`` e quantos caracteres tem: basta para achar os erros
+    comuns (texto de exemplo colado, chave pela metade, ``GROQ_API_KEY=`` dentro das aspas).
+
+    Args:
+        chave: A chave configurada.
+
+    Returns:
+        Mensagem para o chat.
+    """
+    prefixo = "começa" if chave.startswith("gsk_") else "**não** começa"
+    return (
+        "O Groq recusou a chave (401, chave inválida). A chave configurada "
+        f"{prefixo} com `gsk_` e tem **{len(chave)}** caracteres; uma chave do Groq começa "
+        f"com `gsk_` e tem {TAMANHO_CHAVE_GROQ}. Confira em Settings → Secrets: só a chave "
+        "entre as aspas, completa, e que ela não foi apagada em console.groq.com/keys."
+    )
+
+
 class AgenteCasas:
     """Agente com tools somente leitura: previsão de ML + SHAP, SQL e relatórios do modelo.
 

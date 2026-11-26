@@ -7,9 +7,9 @@ import os
 
 import pandas as pd
 import streamlit as st
-from groq import BadRequestError, Groq, RateLimitError
+from groq import AuthenticationError, BadRequestError, Groq, RateLimitError
 
-from agente import AgenteCasas, explicar_limite
+from agente import AgenteCasas, explicar_chave_recusada, explicar_limite
 from componentes import mostrar_previsao, titulo
 from config import carregar_config
 from graficos import cascata_shap, dolar
@@ -211,6 +211,8 @@ if pergunta:
                 texto, consultas = resposta.texto, resposta.consultas
             except RateLimitError as erro:  # plano gratuito: limite por minuto ou por dia
                 texto, consultas = explicar_limite(erro), []
+            except AuthenticationError:  # chave inválida, incompleta ou revogada
+                texto, consultas = explicar_chave_recusada(os.getenv("GROQ_API_KEY", "")), []
             except BadRequestError:  # o modelo errou os argumentos de uma ferramenta 2 vezes
                 texto = "Não consegui montar a chamada da ferramenta. Pode reformular?"
                 consultas = []

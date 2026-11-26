@@ -10,6 +10,7 @@ from agente import (
     AVISO_LIMITE_DE_PASSOS,
     SCHEMAS,
     SEM_RESPOSTA,
+    explicar_chave_recusada,
     explicar_limite,
 )
 from ml.preditor import Previsao
@@ -125,3 +126,10 @@ def test_limite_do_groq_diz_quando_tentar_de_novo():
     assert explicar_limite(erro) == (
         "Atingi o limite diário de uso gratuito do modelo. Tente de novo em 11m45s."
     )
+
+
+def test_chave_recusada_explica_o_formato_sem_mostrar_a_chave():
+    msg = explicar_chave_recusada("gsk_sua_chave_aqui")  # texto de exemplo colado
+    assert "começa com `gsk_` e tem **18** caracteres" in msg
+    assert "sua_chave_aqui" not in msg  # nunca mostra a chave
+    assert "**não** começa" in explicar_chave_recusada("GROQ_API_KEY=gsk_abc")
