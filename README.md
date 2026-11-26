@@ -52,10 +52,14 @@ data/0_bronze ──notebook EDA + util_etl──> data/1_silver ──src/trein
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Linux/Mac: source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # app + notebook, testes e lint
 ```
 
-Crie um arquivo `.env` na raiz (veja o `.env.example`) com uma chave gratuita do Groq:
+O `requirements.txt` tem só o que o app usa (é o que o deploy instala); o
+`requirements-dev.txt` acrescenta notebook, testes e lint.
+
+Crie um arquivo `.env` na raiz (veja o `.env.example`) com uma chave gratuita do Groq. Ele
+fica fora do git:
 
 ```
 GROQ_API_KEY=...        # https://console.groq.com/keys
@@ -65,13 +69,35 @@ GROQ_API_KEY=...        # https://console.groq.com/keys
 | --- | --- |
 | Limpar os dados (bronze → silver) | rodar `EDA/EDA_casas.ipynb` |
 | Treinar, selecionar e comparar (silver → gold, ~5 min na CPU) | `python src/treinar.py` |
-| Rodar os testes (sem LLM, sem tokens, ~5 s) | `pytest` |
+| Rodar os testes (sem LLM, sem tokens, ~10 s) | `pytest` |
 | Lint | `ruff check .` |
 | Abrir o app | `streamlit run src/app.py` |
 
 As três camadas de dados estão versionadas, então o app funciona logo depois do
 `pip install`, sem rodar o notebook nem o treino. Só a página **Assistente** precisa da chave
 do Groq; o **Simulador de preço** e **Modelo e EDA** rodam só com o modelo de ML.
+
+### Deploy gratuito (Streamlit Community Cloud)
+
+O repositório é público, mas a chave **nunca** vai para ele: `.env` e
+`.streamlit/secrets.toml` estão no `.gitignore`, e no deploy a chave fica no cofre de
+segredos da plataforma. O `src/app.py` lê de `st.secrets` quando não há `.env`.
+
+1. Em [share.streamlit.io](https://share.streamlit.io), entre com o GitHub e clique em
+   **Create app → Deploy a public app from GitHub**.
+2. Repositório `MarcoBispo97/portifolio_agent_ai_houses_prices`, branch `main`, arquivo
+   principal `src/app.py`.
+3. Em **Advanced settings**: Python **3.12** e, em **Secrets**, cole
+   (modelo em `.streamlit/secrets.toml.example`):
+   ```toml
+   GROQ_API_KEY = "sua-chave-do-groq"
+   ```
+4. **Deploy**. Cada `git push` no `main` atualiza o app.
+
+Use uma chave só para o app publicado: os visitantes consomem a cota gratuita do Groq, e o
+app avisa "tente de novo em X s" quando o limite por minuto estoura. O deploy foi simulado
+antes numa cópia limpa (venv novo só com o `requirements.txt`, sem `.env`, chave pelo
+`secrets.toml`): chat, simulador e página do modelo abriram sem erro.
 
 ## Estrutura do repositório
 
@@ -314,7 +340,7 @@ características escolhidas) só ele fica azul. Todo gráfico tem tooltip e uma 
 
 ## 6. Testes
 
-`pytest` roda **59 testes em ~10 segundos**, sem rede e sem tokens:
+`pytest` roda **60 testes em ~10 segundos**, sem rede e sem tokens:
 
 - **Loop do agente** com um Groq falso que segue um roteiro: o resultado da tool volta para o
   LLM, campos inválidos são corrigidos, `DROP TABLE` é bloqueado e os dados ficam intactos, o
