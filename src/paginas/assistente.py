@@ -3,6 +3,7 @@
 A configuração da página, o estilo e o ``.env`` ficam no roteador (``src/app.py``).
 """
 
+import hashlib
 import os
 
 import pandas as pd
@@ -30,13 +31,26 @@ EXEMPLOS = [
 ]
 
 
+def id_da_chave(chave: str) -> str:
+    """Identifica a chave sem guardá-la: o hash entra na chave do cache do agente.
+
+    Args:
+        chave: ``GROQ_API_KEY``.
+
+    Returns:
+        12 primeiros caracteres do SHA-256 da chave.
+    """
+    return hashlib.sha256(chave.encode()).hexdigest()[:12]
+
+
 @st.cache_resource(max_entries=1)
-def criar_agente(versao: float, llm: tuple) -> AgenteCasas:
-    """Cria o agente uma vez por versão do modelo e configuração do LLM.
+def criar_agente(versao: float, llm: tuple, chave: str) -> AgenteCasas:
+    """Cria o agente uma vez por versão do modelo, configuração do LLM e chave.
 
     Args:
         versao: ``versao_da_gold()``; retreinar cria um agente novo com o schema novo.
         llm: ``(modelo, temperatura, max_passos)`` do ``config.yaml``.
+        chave: ``id_da_chave(GROQ_API_KEY)``; trocar a chave nos Secrets cria outro cliente.
 
     Returns:
         Agente pronto.
@@ -161,7 +175,9 @@ llm = config["modelo"]
 try:
     with st.spinner("Carregando o modelo..."):
         agente = criar_agente(
-            versao_da_gold(), (llm["nome"], llm["temperatura"], llm["max_passos"])
+            versao_da_gold(),
+            (llm["nome"], llm["temperatura"], llm["max_passos"]),
+            id_da_chave(os.environ["GROQ_API_KEY"]),
         )
 except ModeloNaoTreinado as erro:
     st.error(str(erro))

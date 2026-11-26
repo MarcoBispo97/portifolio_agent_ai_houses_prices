@@ -89,7 +89,7 @@ def test_no_deploy_a_chave_vem_do_cofre_de_segredos(monkeypatch):
     """Sem .env (como no Streamlit Cloud), a chave vem do st.secrets e o chat abre."""
     import dotenv
 
-    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)  # finge que não há .env
+    monkeypatch.setattr(dotenv, "dotenv_values", lambda *a, **k: {})  # finge que não há .env
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
     app.secrets["GROQ_API_KEY"] = "chave-do-cofre"
@@ -97,6 +97,19 @@ def test_no_deploy_a_chave_vem_do_cofre_de_segredos(monkeypatch):
     assert not app.exception
     assert not app.error  # sem o aviso de chave faltando
     assert os.environ["GROQ_API_KEY"] == "chave-do-cofre"
+
+
+def test_chave_editada_nos_secrets_substitui_a_antiga_sem_reiniciar(monkeypatch):
+    """No Cloud o processo segue vivo: a chave antiga no ambiente não pode prender o app."""
+    import dotenv
+
+    monkeypatch.setattr(dotenv, "dotenv_values", lambda *a, **k: {})
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_sua_chave_aqui")  # valor da execução anterior
+    app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
+    app.secrets["GROQ_API_KEY"] = "chave-nova"
+    app.run()
+    assert not app.exception
+    assert os.environ["GROQ_API_KEY"] == "chave-nova"
 
 
 @pytest.mark.parametrize(
@@ -109,7 +122,7 @@ def test_no_deploy_a_chave_vem_do_cofre_de_segredos(monkeypatch):
 def test_chave_colada_em_formato_comum_tambem_funciona(monkeypatch, segredos):
     import dotenv
 
-    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr(dotenv, "dotenv_values", lambda *a, **k: {})
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
     for nome, valor in segredos.items():
@@ -123,7 +136,7 @@ def test_chave_colada_em_formato_comum_tambem_funciona(monkeypatch, segredos):
 def test_sem_a_chave_o_aviso_lista_so_os_nomes_dos_segredos(monkeypatch):
     import dotenv
 
-    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr(dotenv, "dotenv_values", lambda *a, **k: {})
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
     app.secrets["OUTRA_CHAVE"] = "valor-secreto"
