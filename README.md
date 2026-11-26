@@ -9,6 +9,16 @@ Projeto de portfólio de ponta a ponta que junta **IA clássica** e **agente de 
 - a mesma ferramenta devolve os **valores SHAP** da previsão, e o agente explica no chat o que
   aumenta e o que diminui o preço, em dólares e em %.
 
+## Demonstração
+
+[![Valora rodando: o agente compara dois cenários e mostra as cascatas SHAP de antes e depois na própria conversa](docs/capa_demo.jpg)](docs/valora_demo.mp4)
+
+**[▶ Assistir ao vídeo (2 min, MP4)](docs/valora_demo.mp4)**: gravação real do app, com o LLM
+respondendo de verdade. O usuário pergunta o preço de uma casa, o agente chama o modelo de ML e
+a cascata SHAP aparece na conversa; depois o simulador muda as 5 características, a página do
+modelo mostra a seleção e a comparação, e o "e se a qualidade fosse 5?" compara os dois
+cenários com a diferença calculada pelo código.
+
 ```
 data/0_bronze ──notebook EDA + util_etl──> data/1_silver ──src/treinar.py──> data/2_gold
  (CSV Kaggle)    (análise, limpeza)          (CSV limpo)    (8 modelos,      (modelo + SHAP
@@ -70,6 +80,7 @@ do Groq; o **Simulador de preço** e **Modelo e EDA** rodam só com o modelo de 
 │   ├── 0_bronze/casas.csv            train.csv do Kaggle, sem alteração
 │   ├── 1_silver/casas.csv            dados limpos (1.458 vendas)
 │   └── 2_gold/                       modelo.joblib + relatórios (seleção, comparação, SHAP, teste)
+├── docs/                             vídeo de demonstração e capa
 ├── EDA/
 │   ├── EDA_casas.ipynb               análise exploratória + bronze → silver
 │   ├── util_etl/                     LimparCasas (limpeza encadeável e registrada)
@@ -88,6 +99,7 @@ do Groq; o **Simulador de preço** e **Modelo e EDA** rodam só com o modelo de 
 │   │   └── preditor.py               preço + faixa + SHAP em dólares de uma casa
 │   ├── tools/                        uma pasta por tool: tool.py + test_tool.py
 │   │   ├── prever_preco/             modelo de ML + SHAP (schema gerado da gold)
+│   │   ├── comparar_cenarios/        "e se...?": diferença e variações calculadas no código
 │   │   ├── consultar_dados/          SQL somente leitura sobre as vendas reais (DuckDB)
 │   │   └── explicar_modelo/          seleção, comparação, métricas, importância global
 │   ├── graficos.py                   gráficos Plotly (cascata SHAP, comparação...)
@@ -219,6 +231,7 @@ uma ferramenta, a ferramenta roda em Python, o resultado volta para o LLM, até 
 | Tool | O que faz | Por quê |
 | --- | --- | --- |
 | `prever_preco` | modelo de ML + SHAP: preço, faixa provável, base, contribuições em US$ e % | o preço sempre vem do modelo, nunca do LLM |
+| `comparar_cenarios` | "e se...?": os dois preços, a diferença e a variação de cada contribuição SHAP, já calculadas | a conta também vem do código, nunca do LLM |
 | `consultar_dados` | um `SELECT` somente leitura (DuckDB) sobre as 1.458 vendas reais | comparáveis e fatos ("mediana de preço em Old Town?") |
 | `explicar_modelo` | seleção forward, vencedor da comparação, erro no teste, SHAP global | "por que só essas 5 características?" |
 
@@ -237,6 +250,11 @@ Decisões de projeto:
   (8.000 tokens por minuto).
 - **Limitado:** no máximo 5 chamadas de ferramenta por pergunta; quando acabam, o modelo é
   obrigado a responder com o que tem (`tool_choice="none"`).
+- **Comparações calculadas no código:** ao comparar dois cenários de cabeça, o LLM confundia
+  o efeito de uma característica (em relação à casa típica) com a diferença entre os
+  cenários, e dizia que contribuições diferentes "ficaram iguais". A `comparar_cenarios`
+  devolve a diferença e as variações prontas (somam exatamente a diferença) e mantém fixo
+  tudo o que não mudou, inclusive os valores assumidos; o LLM só narra.
 - **O prompt** ([`src/prompt.md`](src/prompt.md)) fixa como explicar um preço: preço e faixa
   primeiro, depois a casa típica (base), depois as contribuições na ordem da ferramenta, e o
   aviso de que o SHAP explica o modelo, não causalidade.
@@ -263,6 +281,22 @@ Exemplo (execução real, `openai/gpt-oss-120b` no Groq):
 > acabada do porão** e **estado de conservação** foram assumidos a partir das 25 casas mais
 > parecidas; se você souber esses números, informe-os para uma estimativa mais precisa.
 
+> **E se a qualidade fosse 5?**
+>
+> *Ferramenta:* `comparar_cenarios(antes={OverallQual=8, GrLivArea=2000, Neighborhood=NridgHt}, mudancas={OverallQual=5})`
+>
+> Com qualidade 5, o preço cai **US$ 97.758** (−31,9%): de US$ 306.391 para US$ 208.633.
+>
+> - Qualidade geral: de +US$ 53.119 para −US$ 24.235 (**−US$ 77.354**)
+> - Bairro (Northridge Heights): de +US$ 38.100 para +US$ 30.120 (**−US$ 7.980**)
+> - Área útil acima do solo (2.000 pés²): de +US$ 43.202 para +US$ 35.811 (**−US$ 7.391**)
+> - Qualidade × área útil: de −US$ 1.944 para −US$ 5.803 (**−US$ 3.858**)
+> - Área acabada do porão (866 pés², assumida): de +US$ 13.628 para +US$ 12.349 (**−US$ 1.278**)
+> - Estado de conservação (5, assumido): de −US$ 3.885 para −US$ 3.782 (**+US$ 104**)
+>
+> Essas variações somam a diferença de preço. A maior queda vem da qualidade geral; e como o
+> modelo tem interações, a área útil e o bairro também passam a pesar menos.
+
 ## 5. O app
 
 `streamlit run src/app.py`: tema escuro "glass" (vidro fosco) com a paleta do Kaggle
@@ -270,7 +304,7 @@ Exemplo (execução real, `openai/gpt-oss-120b` no Groq):
 
 | Página | O que mostra | Precisa da chave do Groq |
 | --- | --- | --- |
-| **Assistente** | chat; quando o agente precifica uma casa, a **cascata SHAP aparece na própria mensagem**, logo abaixo da explicação (lado a lado ao comparar cenários). O painel "Ferramentas usadas" traz a tabela de contribuições, as entradas (informadas x assumidas) e o SQL | sim |
+| **Assistente** | chat; quando o agente precifica uma casa, a **cascata SHAP aparece na própria mensagem**, logo abaixo da explicação; ao comparar cenários, as cascatas de antes e depois ficam lado a lado. O painel "Ferramentas usadas" traz a tabela de contribuições, as variações, as entradas (informadas x assumidas) e o SQL | sim |
 | **Simulador de preço** | as 5 características (com a conversão para m²); o cartão de preço e a cascata SHAP mudam a cada alteração | não |
 | **Modelo e EDA** | indicadores, distribuição de preços, preço por bairro, ranking SHAP das candidatas, curva da seleção forward, comparação de modelos, previsto x real no teste | não |
 
@@ -280,7 +314,7 @@ características escolhidas) só ele fica azul. Todo gráfico tem tooltip e uma 
 
 ## 6. Testes
 
-`pytest` roda **52 testes em ~8 segundos**, sem rede e sem tokens:
+`pytest` roda **59 testes em ~10 segundos**, sem rede e sem tokens:
 
 - **Loop do agente** com um Groq falso que segue um roteiro: o resultado da tool volta para o
   LLM, campos inválidos são corrigidos, `DROP TABLE` é bloqueado e os dados ficam intactos, o
@@ -290,7 +324,8 @@ características escolhidas) só ele fica azul. Todo gráfico tem tooltip e uma 
   aumentam o preço, campos faltantes vêm de casas parecidas, categorias inválidas listam as
   opções.
 - **Tools** (cada teste fica na pasta da sua tool): schema gerado da gold, SQL somente leitura,
-  relatório do modelo.
+  relatório do modelo, comparação de cenários (variações somam a diferença, campos que não
+  mudam ficam fixos, inclusive os assumidos).
 - **Features e limpeza**: features criadas, ordem das notas, `"None"` mantido como categoria,
   remoção dos outliers, bronze nunca alterada.
 - **Páginas do Streamlit**, sem navegador (`AppTest`): o simulador mostra 5 campos e recalcula
