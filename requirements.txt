@@ -1,11 +1,12 @@
-# dados e EDA
+# Só o que o app precisa para rodar (é o que o Streamlit Cloud instala).
+# Notebook, testes e lint ficam no requirements-dev.txt.
+
+# dados
 pandas==3.1.1
 numpy==2.5.5
-matplotlib==3.11.2
-seaborn==0.13.2
-ipykernel==7.4.0
+pyyaml==6.0.4
 
-# IA clássica (src/treinar.py, src/ml/)
+# IA clássica: modelo, SHAP (catboost e lightgbm são candidatos importados pelo ml/modelos.py)
 scikit-learn==1.9.1
 xgboost==3.4.1
 lightgbm==4.7.0
@@ -13,14 +14,9 @@ catboost==1.2.10
 shap==0.54.1
 joblib==1.6.0
 
-# agente de IA e app (src/)
+# agente de IA e app
 groq==1.7.0
 duckdb==2.0.1
 streamlit==1.67.0
 plotly==7.2.0
 python-dotenv==1.2.4
-pyyaml==6.0.4
-
-# testes e lint
-pytest==9.2.0
-ruff==0.17.6

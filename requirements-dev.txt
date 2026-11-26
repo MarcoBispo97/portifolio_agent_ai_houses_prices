@@ -1,0 +1,12 @@
+# Desenvolvimento: o app + notebook de EDA, testes e lint.
+# pip install -r requirements-dev.txt
+-r requirements.txt
+
+# EDA (notebook)
+matplotlib==3.11.2
+seaborn==0.13.2
+ipykernel==7.4.0
+
+# testes e lint
+pytest==9.2.0
+ruff==0.17.6
