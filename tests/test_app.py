@@ -1,6 +1,7 @@
 """Páginas do Streamlit rodando sem navegador e sem LLM: abrem sem erro."""
 
 import json
+import os
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -82,6 +83,20 @@ def test_chat_mostra_antes_e_depois_de_uma_comparacao(monkeypatch):
     assert not app.exception
     titulos = [json.loads(g.proto.spec)["layout"]["title"]["text"] for g in app.get("plotly_chart")]
     assert [t.split(":")[0] for t in titulos] == ["Antes", "Depois"]
+
+
+def test_no_deploy_a_chave_vem_do_cofre_de_segredos(monkeypatch):
+    """Sem .env (como no Streamlit Cloud), a chave vem do st.secrets e o chat abre."""
+    import dotenv
+
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)  # finge que não há .env
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
+    app.secrets["GROQ_API_KEY"] = "chave-do-cofre"
+    app.run()
+    assert not app.exception
+    assert not app.error  # sem o aviso de chave faltando
+    assert os.environ["GROQ_API_KEY"] == "chave-do-cofre"
 
 
 def test_assistente_pede_a_chave_quando_falta(monkeypatch):

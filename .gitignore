@@ -8,8 +8,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Segredos (chave da API)
+# Segredos (chave da API): nunca vão para o repositório público
 .env
+.streamlit/secrets.toml
 
 # As camadas bronze, silver e gold VÃO para o git (são pequenas): o app funciona logo
 # depois do `pip install`, sem rodar o notebook nem o treino.
