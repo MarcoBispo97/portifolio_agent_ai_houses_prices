@@ -5,6 +5,7 @@ A configuração da página, o estilo e o ``.env`` ficam no roteador (``src/app.
 
 import os
 
+import pandas as pd
 import streamlit as st
 from groq import BadRequestError, Groq, RateLimitError
 
@@ -13,7 +14,7 @@ from componentes import mostrar_previsao, titulo
 from config import carregar_config
 from graficos import cascata_shap, dolar
 from ml.features import rotulo
-from ml.preditor import ModeloNaoTreinado, Previsao
+from ml.preditor import Comparacao, ModeloNaoTreinado, Previsao
 from recursos import obter_banco, obter_preditor, versao_da_gold
 from tools import Recursos
 
@@ -55,16 +56,45 @@ def mostrar_shap(consultas: list[dict], indice: int) -> None:
         consultas: Ferramentas usadas numa resposta (``Resposta.consultas``).
         indice: Posição da mensagem no chat (para chaves únicas dos gráficos).
     """
-    previsoes = [c["resultado"] for c in consultas if isinstance(c["resultado"], Previsao)]
-    if not previsoes:
+    graficos: list[tuple[str | None, Previsao]] = []  # (título, previsão)
+    for consulta in consultas:
+        resultado = consulta["resultado"]
+        if isinstance(resultado, Previsao):
+            graficos.append((None, resultado))
+        elif isinstance(resultado, Comparacao):
+            graficos += [
+                (f"Antes: {dolar(resultado.antes.preco)}", resultado.antes),
+                (f"Depois: {dolar(resultado.depois.preco)}", resultado.depois),
+            ]
+    if not graficos:
         return
-    colunas = st.columns(min(len(previsoes), MAX_GRAFICOS_LADO_A_LADO))
-    for i, previsao in enumerate(previsoes):
+    colunas = st.columns(min(len(graficos), MAX_GRAFICOS_LADO_A_LADO))
+    for i, (titulo_grafico, previsao) in enumerate(graficos):
         with colunas[i % len(colunas)]:
             grafico = cascata_shap(previsao)
-            if len(previsoes) > 1:
-                grafico.update_layout(title_text=f"Cenário {i + 1}: {dolar(previsao.preco)}")
+            if titulo_grafico or len(graficos) > 1:
+                texto = titulo_grafico or f"Cenário {i + 1}: {dolar(previsao.preco)}"
+                grafico.update_layout(title_text=texto)
             st.plotly_chart(grafico, width="stretch", key=f"shap_chat_{indice}_{i}")
+
+
+def tabela_variacoes(comparacao: Comparacao) -> pd.DataFrame:
+    """Variação de cada contribuição SHAP entre os dois cenários, em tabela.
+
+    Args:
+        comparacao: Saída de ``PreditorDePreco.comparar``.
+
+    Returns:
+        Uma linha por característica, maior variação primeiro.
+    """
+    return pd.DataFrame(
+        {
+            "Característica": [v["rotulo"] for v in comparacao.variacoes],
+            "Antes": [dolar(v["antes_usd"], sinal=True) for v in comparacao.variacoes],
+            "Depois": [dolar(v["depois_usd"], sinal=True) for v in comparacao.variacoes],
+            "Variação": [dolar(v["variacao_usd"], sinal=True) for v in comparacao.variacoes],
+        }
+    )
 
 
 def mostrar_consultas(consultas: list[dict], indice: int) -> None:
@@ -80,6 +110,8 @@ def mostrar_consultas(consultas: list[dict], indice: int) -> None:
         for i, consulta in enumerate(consultas):
             if consulta["tool"] == "prever_preco":
                 st.markdown(f"**Modelo de ML + SHAP** · `{consulta['entrada']}`")
+            elif consulta["tool"] == "comparar_cenarios":
+                st.markdown(f"**Comparação de cenários** · `{consulta['entrada']}`")
             elif consulta["tool"] == "consultar_dados":
                 st.markdown("**SQL nas vendas reais**")
                 st.code(consulta["entrada"] or "(sem SQL)", language="sql")
@@ -90,6 +122,14 @@ def mostrar_consultas(consultas: list[dict], indice: int) -> None:
                 st.warning(consulta["erro"])
             elif isinstance(consulta["resultado"], Previsao):  # a cascata já está na mensagem
                 mostrar_previsao(consulta["resultado"], f"shap_{indice}_{i}", com_grafico=False)
+            elif isinstance(consulta["resultado"], Comparacao):
+                comparacao = consulta["resultado"]
+                st.markdown(
+                    f"Diferença: **{dolar(comparacao.diferenca_usd, sinal=True)}** · mudou: "
+                    + "; ".join(f"{k}: {v}" for k, v in comparacao.mudancas.items())
+                )
+                st.dataframe(tabela_variacoes(comparacao), hide_index=True, width="stretch")
+                st.caption("As variações somam a diferença de preço. O resto ficou fixo.")
             elif consulta["tool"] == "consultar_dados":
                 st.dataframe(consulta["resultado"], hide_index=True)
             else:

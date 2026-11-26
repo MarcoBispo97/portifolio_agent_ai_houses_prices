@@ -59,6 +59,31 @@ def test_chat_mostra_a_cascata_shap_na_propria_mensagem(monkeypatch):
     assert titulo.startswith("Cenário 2: US$ ")
 
 
+def test_chat_mostra_antes_e_depois_de_uma_comparacao(monkeypatch):
+    from ml.preditor import PreditorDePreco
+
+    monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")
+    comparacao = PreditorDePreco.carregar().comparar(
+        {"OverallQual": 8, "GrLivArea": 2000}, {"OverallQual": 5}
+    )
+    consulta = {
+        "tool": "comparar_cenarios",
+        "entrada": "",
+        "resultado": comparacao,
+        "retorno": "",
+        "erro": None,
+    }
+    app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
+    app.session_state["mensagens"] = [
+        {"role": "user", "content": "E se a qualidade fosse 5?"},
+        {"role": "assistant", "content": "Cai.", "consultas": [consulta]},
+    ]
+    app.run()
+    assert not app.exception
+    titulos = [json.loads(g.proto.spec)["layout"]["title"]["text"] for g in app.get("plotly_chart")]
+    assert [t.split(":")[0] for t in titulos] == ["Antes", "Depois"]
+
+
 def test_assistente_pede_a_chave_quando_falta(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     app = abrir("assistente.py")

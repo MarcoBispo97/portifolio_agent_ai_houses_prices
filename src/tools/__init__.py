@@ -18,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from tools.comparar_cenarios import tool as comparar_cenarios
 from tools.consultar_dados import tool as consultar_dados
 from tools.explicar_modelo import tool as explicar_modelo
 from tools.prever_preco import tool as prever_preco
@@ -35,4 +36,4 @@ class Recursos:
     banco: BancoSomenteLeitura
 
 
-TOOLS = {t.NOME: t for t in [prever_preco, consultar_dados, explicar_modelo]}
+TOOLS = {t.NOME: t for t in [prever_preco, comparar_cenarios, consultar_dados, explicar_modelo]}

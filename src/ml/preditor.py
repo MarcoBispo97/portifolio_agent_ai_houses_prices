@@ -49,6 +49,7 @@ class Previsao:
     informados: dict
     assumidos: dict
     avisos: list[str] = field(default_factory=list)
+    entradas: dict = field(default_factory=dict)  # valores brutos usados (informados + assumidos)
 
     def para_llm(self) -> dict:
         """Versão compacta e arredondada para o LLM (ele lê JSON, não o gráfico).
@@ -72,6 +73,50 @@ class Previsao:
             "informados_pelo_usuario": self.informados,
             "assumidos_de_casas_parecidas": self.assumidos,
             "avisos": self.avisos,
+        }
+
+
+@dataclass
+class Comparacao:
+    """Dois cenários da mesma casa ("e se...?") e o que mudou em cada contribuição SHAP."""
+
+    antes: Previsao
+    depois: Previsao
+    mudancas: dict
+    variacoes: list[dict]
+
+    @property
+    def diferenca_usd(self) -> float:
+        """Preço depois menos preço antes."""
+        return self.depois.preco - self.antes.preco
+
+    def para_llm(self) -> dict:
+        """Diferença de preço e variação de cada contribuição, já calculadas, para o LLM.
+
+        Returns:
+            Preços, diferença em US$ e %, o que mudou e as variações (maiores primeiro).
+        """
+        return {
+            "preco_antes_usd": round(self.antes.preco),
+            "preco_depois_usd": round(self.depois.preco),
+            "diferenca_usd": round(self.diferenca_usd),
+            "diferenca_pct": round(self.diferenca_usd / self.antes.preco * 100, 1),
+            "mudancas": self.mudancas,
+            "variacao_das_contribuicoes": [
+                {
+                    "caracteristica": v["rotulo"],
+                    "antes_usd": round(v["antes_usd"]),
+                    "depois_usd": round(v["depois_usd"]),
+                    "variacao_usd": round(v["variacao_usd"]),
+                }
+                for v in self.variacoes
+            ],
+            "mantidos_fixos": {
+                campo: valor
+                for campo, valor in {**self.antes.informados, **self.antes.assumidos}.items()
+                if campo not in self.mudancas
+            },
+            "avisos": self.depois.avisos,
         }
 
 
@@ -266,7 +311,59 @@ class PreditorDePreco:
                 if c not in informados
             },
             avisos=avisos,
+            entradas={c: informados.get(c, perfil[c]) for c in self.esquema},
         )
+
+    def comparar(self, antes: dict, mudancas: dict) -> Comparacao:
+        """Compara uma casa com ela mesma depois de mudanças ("e se a qualidade fosse 5?").
+
+        Tudo o que não muda fica fixo, inclusive os campos assumidos no cenário de antes:
+        sem isso, mudar a qualidade também trocaria as casas parecidas e o porão assumido, e
+        a diferença misturaria dois efeitos. As variações em dólares somam exatamente a
+        diferença de preço, porque cada cenário fecha na própria previsão.
+
+        Args:
+            antes: Campos do cenário de antes (os que faltam vêm de casas parecidas).
+            mudancas: Só os campos que mudam.
+
+        Returns:
+            Os dois cenários, o que mudou e a variação de cada contribuição (maiores primeiro).
+
+        Raises:
+            ValueError: Se ``mudancas`` estiver vazio ou tiver campo inválido.
+        """
+        previsao_antes = self.prever(antes)
+        novos, _ = self.validar(mudancas)
+        if not novos:
+            raise ValueError("informe em 'mudancas' pelo menos um campo que muda")
+        previsao_depois = self.prever({**previsao_antes.entradas, **novos})
+
+        valores_antes = {c["feature"]: c for c in previsao_antes.contribuicoes}
+        valores_depois = {c["feature"]: c for c in previsao_depois.contribuicoes}
+        variacoes = []
+        for feature in dict.fromkeys([*valores_antes, *valores_depois]):
+            a, d = valores_antes.get(feature), valores_depois.get(feature)
+            antes_usd = a["efeito_usd"] if a else 0.0
+            depois_usd = d["efeito_usd"] if d else 0.0
+            variacoes.append(
+                {
+                    "feature": feature,
+                    "rotulo": (a or d)["rotulo"],
+                    "antes_usd": antes_usd,
+                    "depois_usd": depois_usd,
+                    "variacao_usd": depois_usd - antes_usd,
+                }
+            )
+        variacoes.sort(key=lambda v: abs(v["variacao_usd"]), reverse=True)
+
+        mudou = {
+            self.esquema[c]["rotulo"]: (
+                f"{self._exibir(c, previsao_antes.entradas[c])} → {self._exibir(c, v)}"
+            )
+            for c, v in novos.items()
+            if v != previsao_antes.entradas[c]
+        }
+        return Comparacao(previsao_antes, previsao_depois, mudou, variacoes)
 
     def _agrupar_pequenas(self, contribuicoes: list[dict], inclinacao: float) -> list[dict]:
         """Mantém as ``top`` maiores contribuições e soma o resto numa linha.
