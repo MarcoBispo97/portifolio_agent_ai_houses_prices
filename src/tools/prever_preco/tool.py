@@ -42,10 +42,9 @@ def parametro(coluna: str, spec: dict) -> dict:
     Returns:
         Parâmetro para o schema de tool calling.
     """
-    if spec["tipo"] == "numero":
-        tipo = "integer" if spec["inteiro"] else "number"
+    if spec["tipo"] == "numero":  # "number" mesmo nos inteiros: 180 m² = 1937,52 pés²
         return {
-            "type": [tipo, "null"],
+            "type": ["number", "null"],
             "description": f"{spec['rotulo']}. Faixa nos dados: {spec['min']:g} a "
             f"{spec['max']:g}. Típico: {spec['padrao']:g}.",
         }
