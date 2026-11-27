@@ -36,7 +36,7 @@ def parametro(coluna: str, spec: dict) -> dict:
     """JSON-schema de um campo, com faixa ou opções e o valor típico na descrição.
 
     Args:
-        coluna: Nome da coluna, ex.: ``"Neighborhood"``.
+        coluna: Nome da coluna, ex.: ``"NeighborhoodClass"``.
         spec: Item do ``esquema_entradas.json``.
 
     Returns:
@@ -49,17 +49,23 @@ def parametro(coluna: str, spec: dict) -> dict:
             "description": f"{spec['rotulo']}. Faixa nos dados: {spec['min']:g} a "
             f"{spec['max']:g}. Típico: {spec['padrao']:g}.",
         }
+    extras = spec.get("significados")
     if coluna in COLUNAS_QUALIDADE:
         sentido = AJUDA_NOTAS
     else:
-        sentido = ", ".join(
-            c if significado(coluna, c) == c else f"{c}={significado(coluna, c)}"
+        sentido = "; ".join(
+            c if significado(coluna, c, extras) == c else f"{c}={significado(coluna, c, extras)}"
             for c in spec["opcoes"]
         )
+    dica = (
+        " Se o usuário disser o nome do bairro, use a opção que contém esse bairro."
+        if extras
+        else ""
+    )
     return {
         "type": ["string", "null"],
         "enum": [*spec["opcoes"], None],
-        "description": f"{spec['rotulo']}. Códigos: {sentido}. Típico: {spec['padrao']}.",
+        "description": f"{spec['rotulo']}. Opções: {sentido}. Típico: {spec['padrao']}.{dica}",
     }
 
 
@@ -97,7 +103,7 @@ def entrada(args: dict) -> str:
         args: Argumentos que o LLM enviou.
 
     Returns:
-        Ex.: ``"GrLivArea=1800, Neighborhood=NAmes"`` ou ``"(casa típica)"``.
+        Ex.: ``"GrLivArea=1800, NeighborhoodClass=Médio"`` ou ``"(casa típica)"``.
     """
     informados = [f"{k}={v}" for k, v in args.items() if v not in (None, "")]
     return ", ".join(informados) or "(casa típica)"

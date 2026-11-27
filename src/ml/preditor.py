@@ -180,7 +180,7 @@ class PreditorDePreco:
         Valores vazios (``None``, ``""``) significam "não informado".
 
         Args:
-            casa: ``{coluna: valor}``, ex.: ``{"GrLivArea": 1800, "Neighborhood": "NAmes"}``.
+            casa: ``{coluna: valor}``, ex.: ``{"GrLivArea": 1800, "NeighborhoodClass": "Médio"}``.
 
         Returns:
             ``(entradas limpas, avisos)``; valores fora da faixa do treino só geram aviso,
@@ -214,7 +214,9 @@ class PreditorDePreco:
                 achado = {str(c).lower(): c for c in spec["opcoes"]}.get(str(valor).lower())
                 if achado is None:
                     opcoes = ", ".join(
-                        c if significado(coluna, c) == c else f"{c} ({significado(coluna, c)})"
+                        c
+                        if significado(coluna, c, spec.get("significados")) == c
+                        else f"{c} ({significado(coluna, c, spec.get('significados'))})"
                         for c in spec["opcoes"]
                     )
                     erros.append(f"{coluna}={valor!r} não é válido; use um destes: {opcoes}")

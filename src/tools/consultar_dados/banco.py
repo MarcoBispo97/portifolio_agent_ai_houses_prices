@@ -19,7 +19,7 @@ from ml.features import ler_silver
 from tools.prever_preco.tool import carregar_esquema
 
 TABELA = "casas"
-COLUNAS_FIXAS = ["Id", "YearBuilt", "YrSold", "SalePrice"]
+COLUNAS_FIXAS = ["Id", "Neighborhood", "YearBuilt", "YrSold", "SalePrice"]
 LIMITE_LINHAS = 50  # máximo de linhas devolvidas ao LLM por consulta
 
 _COMANDOS_PROIBIDOS = re.compile(
@@ -37,15 +37,15 @@ def carregar_casas() -> pd.DataFrame:
     """Lê a tabela da silver só com as colunas que o agente de exemplo precisa.
 
     As 81 colunas no prompt custariam ~4.800 tokens por chamada e estourariam o limite
-    gratuito do Groq (8.000 tokens por minuto). O agente vê as 5 características do modelo
-    (lidas da gold), o preço e as datas, o que basta para comparáveis e médias.
+    gratuito do Groq (8.000 tokens por minuto). O agente vê as características do modelo
+    (lidas da gold), o bairro, o preço e as datas, o que basta para comparáveis e médias.
 
     Returns:
         As casas limpas (uma linha por venda).
     """
     casas = ler_silver(ARQUIVO_SILVER)
     caracteristicas = [c for c in carregar_esquema() if c not in COLUNAS_FIXAS]
-    return casas[["Id", *caracteristicas, "YearBuilt", "YrSold", "SalePrice"]]
+    return casas[["Id", *caracteristicas, "Neighborhood", "YearBuilt", "YrSold", "SalePrice"]]
 
 
 def validar_sql(sql: str) -> str:

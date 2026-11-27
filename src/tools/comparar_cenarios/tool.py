@@ -65,7 +65,7 @@ def entrada(args: dict) -> str:
         args: Argumentos que o LLM enviou.
 
     Returns:
-        Ex.: ``"OverallQual=8, GrLivArea=2000 → OverallQual=5"``.
+        Ex.: ``"GrLivArea=2000, NeighborhoodClass=Luxo → NeighborhoodClass=Popular"``.
     """
 
     def campos(valores: dict | None) -> str:
