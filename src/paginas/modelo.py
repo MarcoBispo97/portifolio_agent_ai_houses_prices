@@ -15,12 +15,17 @@ from ml.bairros import (
     ESPACO_PADRAO,
     ESPACOS,
     VARIAVEIS_PERFIL,
-    agrupar,
     nomes_genericos,
     r2_da_classe,
 )
 from ml.features import CLASSES_BAIRRO, rotulo
-from recursos import obter_bairros_de_treino, obter_banco, obter_relatorios, versao_da_gold
+from recursos import (
+    obter_agrupamento,
+    obter_bairros_de_treino,
+    obter_banco,
+    obter_relatorios,
+    versao_da_gold,
+)
 
 URL_KAGGLE = "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques/data"
 K_DO_MODELO = len(CLASSES_BAIRRO)
@@ -39,9 +44,14 @@ def numero(valor: float, casas: int = 4) -> str:
     return f"{valor:.{casas}f}".replace(".", ",")
 
 
+@st.fragment
 def aba_padrao_do_bairro() -> None:
-    """PCA + K-Means dos bairros com os controles do usuário, comparado com o do modelo."""
-    perfil, vendas = obter_bairros_de_treino(ARQUIVO_SILVER.stat().st_mtime)
+    """PCA + K-Means dos bairros com os controles do usuário, comparado com o do modelo.
+
+    É um fragmento: mudar um controle reroda só esta aba, e não os gráficos das outras.
+    """
+    versao = ARQUIVO_SILVER.stat().st_mtime
+    _, vendas = obter_bairros_de_treino(versao)
     st.markdown(
         "O usuário diz só o **padrão do bairro** (Popular, Médio, Alto padrão ou Luxo), e não "
         "um dos 25 nomes. Cada bairro vira um perfil de 11 variáveis das casas de treino; o "
@@ -68,8 +78,8 @@ def aba_padrao_do_bairro() -> None:
         st.warning("Escolha pelo menos 2 variáveis para o PCA.")
         return
 
-    modelo = agrupar(perfil)  # a configuração do modelo, como referência
-    atual = agrupar(perfil, variaveis or None, espaco, k)
+    modelo = obter_agrupamento(versao, (), ESPACO_PADRAO, K_DO_MODELO)  # referência
+    atual = obter_agrupamento(versao, tuple(variaveis), espaco, k)  # cópia: pode mudar
     r2_modelo = r2_da_classe(vendas, modelo.perfil["classe"])
     r2_atual = r2_da_classe(vendas, atual.perfil["classe"])
     e_o_do_modelo = (

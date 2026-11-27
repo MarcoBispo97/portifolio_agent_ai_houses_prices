@@ -11,7 +11,7 @@ import streamlit as st
 from sklearn.model_selection import train_test_split
 
 from config import ARQUIVO_MODELO, ARQUIVO_SILVER, CONFIG, PASTA_GOLD
-from ml.bairros import perfil_dos_bairros
+from ml.bairros import Agrupamento, agrupar, perfil_dos_bairros
 from ml.features import ler_silver, significado
 from ml.preditor import PreditorDePreco
 from tools.consultar_dados.banco import BancoSomenteLeitura, carregar_casas
@@ -85,3 +85,22 @@ def obter_bairros_de_treino(versao: float) -> tuple[pd.DataFrame, pd.DataFrame]:
     perfil = perfil_dos_bairros(treino)
     perfil["nome"] = [significado("Neighborhood", b) for b in perfil.index]
     return perfil, treino[["Neighborhood", "SalePrice"]]
+
+
+@st.cache_data(max_entries=64)
+def obter_agrupamento(
+    versao: float, variaveis: tuple[str, ...], espaco: str, k: int
+) -> Agrupamento:
+    """PCA + K-Means dos bairros de treino, em cache por combinação de controles.
+
+    Args:
+        versao: Data de alteração da silver; faz parte da chave do cache.
+        variaveis: Variáveis do perfil no PCA (vazio = todas).
+        espaco: Onde o K-Means agrupa (chave de ``ml.bairros.ESPACOS``).
+        k: Número de grupos.
+
+    Returns:
+        O agrupamento, com o nome de cada bairro no perfil.
+    """
+    perfil, _ = obter_bairros_de_treino(versao)
+    return agrupar(perfil, list(variaveis) or None, espaco, k)
