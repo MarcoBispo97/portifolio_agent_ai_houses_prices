@@ -299,7 +299,7 @@ uma ferramenta, a ferramenta roda em Python, o resultado volta para o LLM, até 
 | `prever_preco` | modelo de ML + SHAP: preço, faixa provável, base, contribuições em US$ e % | o preço sempre vem do modelo, nunca do LLM |
 | `comparar_cenarios` | "e se...?": os dois preços, a diferença e a variação de cada contribuição SHAP, já calculadas | a conta também vem do código, nunca do LLM |
 | `consultar_dados` | um `SELECT` somente leitura (DuckDB) sobre as 1.458 vendas reais | comparáveis e fatos ("preço mediano em cada padrão de bairro?") |
-| `explicar_modelo` | vencedor da comparação, ablação, como o padrão do bairro foi criado, erro no teste, SHAP global | "como você classificou os bairros?" |
+| `explicar_modelo` | por **assunto** (`bairros`, `caracteristicas`, `modelos`, `precisao`): vencedor da comparação, ablação, como o padrão do bairro foi criado, erro no teste, SHAP global; o assunto escolhe o gráfico do chat | "como você classificou os bairros?" |
 
 Decisões de projeto:
 
@@ -319,6 +319,9 @@ Decisões de projeto:
   por minuto).
 - **Limitado:** no máximo 5 chamadas de ferramenta por pergunta; quando acabam, o modelo é
   obrigado a responder com o que tem (`tool_choice="none"`).
+- **Números prontos para o LLM narrar:** a posição do padrão do bairro no SHAP global
+  ("2ª característica que mais pesa") e as classes em ordem de preço vêm calculadas da
+  ferramenta; lendo a lista sozinho, o LLM chegou a dizer "terceira".
 - **Comparações calculadas no código:** a `comparar_cenarios` devolve a diferença e as
   variações prontas (somam exatamente a diferença) e mantém fixo tudo o que não mudou,
   inclusive os valores assumidos; o LLM só narra.
@@ -368,14 +371,15 @@ Repare que 4 quartos *tiram* valor: com a área fixa, mais quartos significam c�
 
 | Página | O que mostra | Precisa da chave do Groq |
 | --- | --- | --- |
-| **Assistente** | chat; quando o agente precifica uma casa, a **cascata SHAP aparece na própria mensagem**; ao comparar cenários, as cascatas de antes e depois ficam lado a lado. O painel "Ferramentas usadas" traz a tabela de contribuições, as variações, as entradas (informadas x assumidas) e o SQL | sim |
+| **Assistente** | chat em que **toda resposta com dados traz gráfico na própria mensagem**: a cascata SHAP de uma casa; as cascatas de antes e depois num "e se...?"; os clusters dos bairros + o SHAP global em "como você classificou os bairros?"; o SHAP global + a ablação, a comparação de modelos ou o previsto x real nas perguntas sobre o modelo; barras para resultados de SQL. O painel "Ferramentas usadas" traz as tabelas, as entradas (informadas x assumidas) e o SQL | sim |
 | **Simulador de preço** | as 7 características (com a conversão para m² e os bairros de cada padrão); o cartão de preço e a cascata SHAP mudam a cada alteração | não |
 | **Modelo e EDA** | indicadores, distribuição de preços, preço por bairro, ablação, SHAP global, **PCA + K-Means interativo dos bairros**, comparação de modelos, previsto x real no teste | não |
 
 **PCA + K-Means interativo** (aba "Padrão do bairro"): escolha as variáveis do perfil que
 entram no PCA, onde o K-Means agrupa (PC1 + preço, PC1 + PC2 ou só preço) e o número de grupos
 k. Na hora, o app recalcula a variância explicada, os pesos da PC1, os clusters, a silhueta e
-o R² da classe, comparando com a configuração usada pelo modelo.
+o R² da classe, comparando com a configuração usada pelo modelo. A aba é um `st.fragment`
+(mexer num controle não redesenha o resto da página) e cada agrupamento fica em cache.
 
 Uma regra de cor em todos os gráficos: no SHAP, **azul aumenta o preço e vermelho diminui**;
 gráficos de uma série usam o azul do Kaggle; os grupos de bairro são uma escala ordenada de
@@ -383,7 +387,7 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
 
 ## 7. Testes
 
-`pytest` roda **78 testes**, sem rede e sem tokens:
+`pytest` roda **83 testes**, sem rede e sem tokens:
 
 - **Loop do agente** com um Groq falso que segue um roteiro: o resultado da tool volta para o
   LLM, campos inválidos são corrigidos, `DROP TABLE` é bloqueado e os dados ficam intactos, o
@@ -399,7 +403,8 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
 - **Features e limpeza**: banheiros e andares criados, features criadas, ordem das notas,
   `"None"` mantido como categoria, remoção dos outliers, bronze nunca alterada.
 - **Páginas do Streamlit**, sem navegador (`AppTest`): o simulador mostra 7 campos e recalcula
-  ao mudar, o PCA + K-Means interativo recalcula ao mudar k, espaço e variáveis (e só usa os nomes Popular…Luxo na configuração do modelo), o chat mostra
+  ao mudar, cada ferramenta traz seu gráfico na mensagem do chat (clusters + SHAP para os
+  bairros, barras para o SQL), o PCA + K-Means interativo recalcula ao mudar k, espaço e variáveis (e só usa os nomes Popular…Luxo na configuração do modelo), o chat mostra
   uma cascata SHAP por cenário na própria mensagem, a chave vem dos Secrets no deploy.
 
 ## 8. Limitações e próximos passos
