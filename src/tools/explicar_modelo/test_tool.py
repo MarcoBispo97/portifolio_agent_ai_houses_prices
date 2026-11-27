@@ -28,5 +28,20 @@ def test_resumo_explica_o_padrao_do_bairro():
     _, texto = tool.executar({}, Recursos(None, None))
     padrao = json.loads(texto)["padrao_do_bairro"]
     assert "PCA" in padrao["como"] and "K-Means" in padrao["como"]
-    assert set(padrao["classes"]) == {"Popular", "Médio", "Alto padrão", "Luxo"}
-    assert "Northridge Heights" in padrao["classes"]["Luxo"]
+    classes = padrao["classes_do_mais_barato_ao_mais_caro"]
+    assert [c["padrao"] for c in classes] == ["Popular", "Médio", "Alto padrão", "Luxo"]
+    assert "Northridge Heights" in classes[-1]["bairros"]
+    precos = [c["preco_mediano_usd"] for c in classes]
+    assert precos == sorted(precos)
+    assert "Quartos" not in padrao["variaveis_do_perfil"]  # o perfil não usa quartos
+    assert len(padrao["variaveis_do_perfil"]) == 11
+    assert padrao["peso_no_preco"].startswith("2ª característica que mais pesa no preço, de 7")
+
+
+def test_assunto_escolhe_o_grafico_e_tem_padrao():
+    relatorios, _ = tool.executar({"assunto": "bairros"}, Recursos(None, None))
+    assert relatorios["assunto"] == "bairros"
+    assert tool.executar({}, Recursos(None, None))[0]["assunto"] == "caracteristicas"
+    assert tool.assunto_de({"assunto": "inventado"}) == "caracteristicas"
+    assunto = tool.SCHEMA["parameters"]["properties"]["assunto"]
+    assert assunto["enum"] == ["bairros", "caracteristicas", "modelos", "precisao", None]
