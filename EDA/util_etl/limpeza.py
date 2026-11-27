@@ -151,6 +151,28 @@ class LimparCasas:
         self._registrar("outlier removido", "GrLivArea > 4000 e SalePrice < 300 mil", mascara.sum())
         return self
 
+    def colunas_do_comprador(self) -> LimparCasas:
+        """Cria as colunas que o comprador usa e que a base não traz prontas.
+
+        * ``TotalBath``: banheiros da casa toda; lavabo (sem chuveiro) conta 0,5, como nos
+          anúncios dos EUA ("2,5 banheiros");
+        * ``Stories``: andares com área útil, 2 quando há área no 2º andar e 1 caso contrário
+          (``HouseStyle`` mistura andares com detalhes de estilo, como meio andar inacabado).
+
+        Returns:
+            ``self``.
+        """
+        self.df["TotalBath"] = (
+            self.df["FullBath"]
+            + 0.5 * self.df["HalfBath"]
+            + self.df["BsmtFullBath"]
+            + 0.5 * self.df["BsmtHalfBath"]
+        )
+        self._registrar("coluna criada", "TotalBath = banheiros + 0,5 x lavabos", len(self.df))
+        self.df["Stories"] = (self.df["2ndFlrSF"] > 0).astype("int64") + 1
+        self._registrar("coluna criada", "Stories = 2 se há 2º andar, senão 1", len(self.df))
+        return self
+
     def inteiros(self) -> LimparCasas:
         """Guarda como inteiro as colunas float que só têm inteiros (eram float pelos nulos).
 
@@ -189,6 +211,7 @@ def limpar(bronze: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         .preencher_moda("Electrical")
         .codigos_como_categoria()
         .remover_outliers()
+        .colunas_do_comprador()
         .inteiros()
     )
     return limpeza.df, limpeza.relatorio()
