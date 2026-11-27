@@ -13,19 +13,39 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from config import ARQUIVO_SILVER, PASTA_GOLD
+from ml.bairros import VARIAVEIS_PERFIL
+from ml.features import CLASSES_BAIRRO, COLUNA_CLASSE_BAIRRO
 
 if TYPE_CHECKING:
     from tools import Recursos
 
 NOME = "explicar_modelo"
+# Assunto da pergunta -> o que o chat mostra em gráfico junto da resposta.
+ASSUNTOS = {
+    "bairros": "como os bairros foram classificados (PCA + K-Means): clusters + SHAP global",
+    "caracteristicas": "por que essas características e o que pesa no preço: SHAP + ablação",
+    "modelos": "qual modelo venceu e por quê: comparação dos modelos",
+    "precisao": "quão preciso é o modelo: previsto x real nas casas de teste",
+}
+ASSUNTO_PADRAO = "caracteristicas"
 SCHEMA = {
     "name": NOME,
     "description": "Fatos sobre o modelo de ML: qual modelo venceu a comparação e por quê "
     "(erro de validação cruzada de cada candidato), quais características do comprador ele "
     "usa e quanto cada uma ajuda (ablação), como o padrão do bairro foi criado (PCA + "
     "clusters), o erro em casas nunca vistas no treino e a importância SHAP global (o que "
-    "pesa no preço em geral). Sem parâmetros.",
-    "parameters": {"type": "object", "properties": {}},
+    "pesa no preço em geral). O app mostra um gráfico do assunto escolhido junto da resposta.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "assunto": {
+                "type": ["string", "null"],
+                "enum": [*ASSUNTOS, None],
+                "description": "Assunto da pergunta: "
+                + "; ".join(f"{nome} = {texto}" for nome, texto in ASSUNTOS.items()),
+            }
+        },
+    },
 }
 ERROS = (FileNotFoundError,)
 
@@ -49,30 +69,66 @@ def carregar_relatorios() -> dict:
     }
 
 
-def entrada(args: dict) -> str:
-    """Mostra de onde vêm os fatos em "Ferramentas usadas".
+def peso_do_padrao_do_bairro(importancia: pd.DataFrame) -> str:
+    """Posição e efeito típico do padrão do bairro no SHAP global, já em texto.
+
+    O LLM errava a posição lendo a lista; aqui ela vem calculada.
 
     Args:
-        args: Sem argumentos.
+        importancia: ``importancia_global.csv`` (mais importante primeiro).
 
     Returns:
-        A origem dos dados.
+        Ex.: ``"2ª característica que mais pesa no preço, de 7 (efeito típico de 10,7%)"``.
     """
-    return "relatórios de data/2_gold"
+    ordem = importancia.sort_values("shap_medio_abs", ascending=False).reset_index(drop=True)
+    linha = ordem.index[ordem["feature"] == COLUNA_CLASSE_BAIRRO]
+    if linha.empty:
+        return "o padrão do bairro não está no modelo"
+    posicao = int(linha[0])
+    efeito = f"{ordem.loc[posicao, 'efeito_tipico_pct']:.1f}".replace(".", ",")
+    return (
+        f"{posicao + 1}ª característica que mais pesa no preço, de {len(ordem)} "
+        f"(efeito típico de {efeito}%)"
+    )
+
+
+def assunto_de(args: dict) -> str:
+    """O assunto pedido pelo LLM, ou o padrão quando falta ou é desconhecido.
+
+    Args:
+        args: Argumentos que o LLM enviou.
+
+    Returns:
+        Uma chave de ``ASSUNTOS``.
+    """
+    assunto = (args or {}).get("assunto")
+    return assunto if assunto in ASSUNTOS else ASSUNTO_PADRAO
+
+
+def entrada(args: dict) -> str:
+    """Mostra de onde vêm os fatos e o assunto em "Ferramentas usadas".
+
+    Args:
+        args: Argumentos que o LLM enviou (``assunto``, opcional).
+
+    Returns:
+        Ex.: ``"relatórios de data/2_gold · assunto: bairros"``.
+    """
+    return f"relatórios de data/2_gold · assunto: {assunto_de(args)}"
 
 
 def executar(args: dict, recursos: Recursos) -> tuple:
     """Resume os relatórios para o LLM.
 
     Args:
-        args: Sem argumentos.
+        args: ``assunto`` (opcional): escolhe o gráfico que o chat mostra.
         recursos: Não usado; existe para seguir o contrato das tools.
 
     Returns:
-        ``(relatórios para a tela, JSON para o LLM)``.
+        ``(relatórios + assunto para a tela, JSON para o LLM)``.
     """
-    relatorios = carregar_relatorios()
-    metricas = relatorios["metricas"]
+    relatorios = {**carregar_relatorios(), "assunto": assunto_de(args)}
+    metricas, bairros = relatorios["metricas"], relatorios["bairros"]
     resumo = {
         "melhor_modelo": metricas["nome_modelo"],
         "metrica": "RMSE do log do preço = RMSLE do Kaggle; quanto menor, melhor",
@@ -86,12 +142,20 @@ def executar(args: dict, recursos: Recursos) -> tuple:
         .round(4)
         .to_dict("records"),
         "padrao_do_bairro": {
-            "como": "perfil de 11 variáveis por bairro (casas de treino) -> PCA (a 1ª "
-            "componente resume o padrão) -> K-Means com 4 grupos sobre PC1 e preço mediano",
-            "classes": relatorios["bairros"]
-            .groupby("classe")["nome"]
-            .apply(lambda nomes: ", ".join(nomes))
-            .to_dict(),
+            "como": "perfil de cada bairro com as casas de treino -> PCA (a 1ª componente, "
+            "PC1, resume o padrão do bairro numa escala só) -> K-Means com 4 grupos sobre PC1 "
+            "e preço mediano",
+            "variaveis_do_perfil": [rotulo for *_, rotulo in VARIAVEIS_PERFIL.values()],
+            "peso_no_preco": peso_do_padrao_do_bairro(relatorios["importancia"]),
+            "classes_do_mais_barato_ao_mais_caro": [
+                {
+                    "padrao": classe,
+                    "preco_mediano_usd": round(grupo["preco_mediano"].median()),
+                    "bairros": ", ".join(grupo["nome"]),
+                }
+                for classe in CLASSES_BAIRRO
+                for grupo in [bairros[bairros["classe"] == classe]]
+            ],
         },
         "teste_caracteristicas_do_comprador": metricas["teste"],
         "teste_todas_as_features": metricas["teste_todas_features"],
