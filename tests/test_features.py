@@ -36,7 +36,6 @@ def linha_silver(**mudancas) -> pd.DataFrame:
 def test_features_criadas():
     X = criar_features(linha_silver()).iloc[0]
     assert X["TotalSF"] == 2400
-    assert X["TotalBath"] == 3.5
     assert X["HouseAge"] == 10
     assert X["YearsSinceRemodel"] == 5
     assert X["TotalPorchSF"] == 150
@@ -70,10 +69,13 @@ def test_feature_criada_so_entra_com_todas_as_dependencias():
         "GrLivArea",
         "QualityLivingArea",
     ]
-    assert features_das_entradas(["OverallQual", "Neighborhood"]) == [
-        "OverallQual",
-        "Neighborhood",
-    ]
+    comprador = ["GrLivArea", "BedroomAbvGr", "TotalBath", "GarageCars", "OverallCond", "Stories"]
+    assert features_das_entradas(comprador) == comprador  # nenhuma criada: o modelo usa só elas
+
+
+def test_banheiros_informados_nao_sao_recalculados():
+    """``TotalBath`` vem da silver: o valor do usuário vale, mesmo com as partes típicas."""
+    assert criar_features(linha_silver(TotalBath=1.5)).loc[0, "TotalBath"] == 1.5
 
 
 def test_ler_silver_mantem_a_categoria_none(tmp_path):
