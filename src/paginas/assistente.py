@@ -7,20 +7,22 @@ import hashlib
 import os
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 from groq import AuthenticationError, BadRequestError, Groq, RateLimitError
 
+import graficos
 from agente import AgenteCasas, explicar_chave_recusada, explicar_limite
 from componentes import mostrar_previsao, titulo
-from config import carregar_config
+from config import PASTA_GOLD, carregar_config
 from graficos import cascata_shap, dolar
-from ml.features import rotulo
+from ml.features import CLASSES_BAIRRO, rotulo
 from ml.preditor import Comparacao, ModeloNaoTreinado, Previsao
 from recursos import obter_banco, obter_preditor, versao_da_gold
 from tools import Recursos
 
 AVATARES = {"assistant": "🏠", "user": "🧑"}
-MAX_GRAFICOS_LADO_A_LADO = 2  # comparação de cenários: até 2 cascatas por linha
+MAX_GRAFICOS_LADO_A_LADO = 2  # até 2 gráficos por linha na mensagem
 URL_KAGGLE = "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques/data"
 EXEMPLOS = [
     "Quanto vale uma casa de 180 m², 3 quartos, 2 banheiros e 2 vagas num bairro de alto padrão?",
@@ -62,35 +64,81 @@ def criar_agente(versao: float, llm: tuple, chave: str) -> AgenteCasas:
     return AgenteCasas(recursos, cliente, modelo, temperatura, max_passos)
 
 
-def mostrar_shap(consultas: list[dict], indice: int) -> None:
-    """Mostra a cascata SHAP de cada previsão direto na mensagem do chat.
+def graficos_da_consulta(consulta: dict) -> list[tuple[str | None, go.Figure]]:
+    """Os gráficos que acompanham o resultado de uma ferramenta na mensagem do chat.
 
-    Com mais de uma previsão (comparação de cenários), os gráficos ficam lado a lado.
+    * ``prever_preco``: a cascata SHAP da casa;
+    * ``comparar_cenarios``: as cascatas de antes e de depois;
+    * ``explicar_modelo``: conforme o assunto: clusters dos bairros + SHAP global, SHAP global
+      + ablação, comparação dos modelos ou previsto x real;
+    * ``consultar_dados``: barras do resultado, quando ele tem rótulo e valor.
+
+    Args:
+        consulta: Um item de ``Resposta.consultas``.
+
+    Returns:
+        ``[(título ou None, figura)]``; vazio quando não há gráfico.
+    """
+    resultado = consulta["resultado"]
+    if consulta["erro"] or resultado is None:
+        return []
+    if isinstance(resultado, Previsao):
+        return [(None, cascata_shap(resultado))]
+    if isinstance(resultado, Comparacao):
+        return [
+            (f"Antes: {dolar(resultado.antes.preco)}", cascata_shap(resultado.antes)),
+            (f"Depois: {dolar(resultado.depois.preco)}", cascata_shap(resultado.depois)),
+        ]
+    if consulta["tool"] == "consultar_dados":
+        grafico = graficos.resultado_sql(resultado)
+        return [(None, grafico)] if grafico is not None else []
+    if consulta["tool"] == "explicar_modelo":
+        assunto = resultado.get("assunto")
+        shap_global = (None, graficos.importancia_global(resultado["importancia"]))
+        if assunto == "bairros":
+            bairros = resultado["bairros"]
+            eixos = ("pc1", "preco_mediano", "PC1: padrão do bairro", "preço mediano")
+            return [
+                (None, graficos.clusters_de_bairros(bairros, *eixos, CLASSES_BAIRRO)),
+                shap_global,
+            ]
+        if assunto == "modelos":
+            titulo = "Modelos comparados: RMSLE na CV (menor = melhor)"
+            return [(None, graficos.comparacao_modelos(resultado["comparacao"], titulo))]
+        if assunto == "precisao":
+            previsoes = pd.read_csv(PASTA_GOLD / "previsoes_teste.csv")
+            return [(None, graficos.previsto_vs_real(previsoes))]
+        return [shap_global, (None, graficos.ablacao(resultado["ablacao"]))]
+    return []
+
+
+def mostrar_graficos(consultas: list[dict], indice: int) -> None:
+    """Mostra os gráficos de todas as ferramentas usadas direto na mensagem do chat.
+
+    O SHAP e os gráficos são o centro da conversa: ficam na própria mensagem, logo abaixo do
+    texto, e não escondidos em "Ferramentas usadas". Dois ou mais ficam lado a lado.
 
     Args:
         consultas: Ferramentas usadas numa resposta (``Resposta.consultas``).
         indice: Posição da mensagem no chat (para chaves únicas dos gráficos).
     """
-    graficos: list[tuple[str | None, Previsao]] = []  # (título, previsão)
+    previsoes = sum(isinstance(c["resultado"], Previsao) and not c["erro"] for c in consultas)
+    figuras, cenario = [], 0
     for consulta in consultas:
-        resultado = consulta["resultado"]
-        if isinstance(resultado, Previsao):
-            graficos.append((None, resultado))
-        elif isinstance(resultado, Comparacao):
-            graficos += [
-                (f"Antes: {dolar(resultado.antes.preco)}", resultado.antes),
-                (f"Depois: {dolar(resultado.depois.preco)}", resultado.depois),
-            ]
-    if not graficos:
+        itens = graficos_da_consulta(consulta)
+        if itens and isinstance(consulta["resultado"], Previsao) and previsoes > 1:
+            cenario += 1  # várias previsões na mesma resposta: numera os cenários
+            titulo_cenario = f"Cenário {cenario}: {dolar(consulta['resultado'].preco)}"
+            itens = [(titulo_cenario, itens[0][1])]
+        figuras += itens
+    if not figuras:
         return
-    colunas = st.columns(min(len(graficos), MAX_GRAFICOS_LADO_A_LADO))
-    for i, (titulo_grafico, previsao) in enumerate(graficos):
+    colunas = st.columns(min(len(figuras), MAX_GRAFICOS_LADO_A_LADO))
+    for i, (titulo_grafico, figura) in enumerate(figuras):
         with colunas[i % len(colunas)]:
-            grafico = cascata_shap(previsao)
-            if titulo_grafico or len(graficos) > 1:
-                texto = titulo_grafico or f"Cenário {i + 1}: {dolar(previsao.preco)}"
-                grafico.update_layout(title_text=texto)
-            st.plotly_chart(grafico, width="stretch", key=f"shap_chat_{indice}_{i}")
+            if titulo_grafico:
+                figura.update_layout(title_text=titulo_grafico)
+            st.plotly_chart(figura, width="stretch", key=f"grafico_chat_{indice}_{i}")
 
 
 def tabela_variacoes(comparacao: Comparacao) -> pd.DataFrame:
@@ -214,7 +262,7 @@ if "mensagens" not in st.session_state:
 for indice, mensagem in enumerate(st.session_state.mensagens):
     with st.chat_message(mensagem["role"], avatar=AVATARES[mensagem["role"]]):
         st.markdown(mensagem["content"])
-        mostrar_shap(mensagem.get("consultas", []), indice)
+        mostrar_graficos(mensagem.get("consultas", []), indice)
         mostrar_consultas(mensagem.get("consultas", []), indice)
 
 pergunta = st.chat_input("Descreva uma casa ou pergunte sobre preços...")
@@ -244,7 +292,7 @@ if pergunta:
                 texto, consultas = f"Não foi possível falar com o modelo: {erro}", []
         st.markdown(texto)
         indice = len(st.session_state.mensagens) + 1
-        mostrar_shap(consultas, indice)
+        mostrar_graficos(consultas, indice)
         mostrar_consultas(consultas, indice)
 
     st.session_state.mensagens += [

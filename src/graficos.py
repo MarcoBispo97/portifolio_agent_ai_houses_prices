@@ -317,6 +317,58 @@ def clusters_de_bairros(
     return figura
 
 
+def resultado_sql(tabela: pd.DataFrame) -> go.Figure | None:
+    """Barras de um resultado de SQL com uma coluna de rótulo e uma de valor, se fizer sentido.
+
+    Ex.: "preço mediano por padrão de bairro" vira uma barra por padrão. Tabelas de uma linha,
+    sem coluna numérica ou com mais de 30 linhas ficam só na tabela.
+
+    Args:
+        tabela: Resultado da ``consultar_dados``.
+
+    Returns:
+        Barras horizontais (a maior no topo; padrões de bairro na ordem Popular -> Luxo), ou
+        ``None`` quando o resultado não dá um gráfico útil.
+    """
+    if tabela is None or not 2 <= len(tabela) <= 30:
+        return None
+    rotulos = [c for c in tabela.columns if not pd.api.types.is_numeric_dtype(tabela[c])]
+    valores = [
+        c
+        for c in tabela.columns
+        if pd.api.types.is_numeric_dtype(tabela[c]) and c.lower() not in ("id", "yrsold")
+    ]
+    if not rotulos or not valores:
+        return None
+    rotulo, valor = rotulos[0], valores[0]
+    dados = tabela[[rotulo, valor]].dropna()
+    ordem_bairro = ["Popular", "Médio", "Alto padrão", "Luxo"]
+    if set(dados[rotulo]) <= set(ordem_bairro):
+        dados = dados.set_index(rotulo).reindex(
+            [c for c in ordem_bairro if c in set(dados[rotulo])]
+        )
+        dados = dados.reset_index().iloc[::-1]
+    else:
+        dados = dados.sort_values(valor)
+    em_dolar = dados[valor].abs().max() >= 1000
+    fig = go.Figure(
+        go.Bar(
+            x=dados[valor],
+            y=dados[rotulo].astype(str),
+            orientation="h",
+            marker={"color": AZUL_KAGGLE, "cornerradius": 4},
+            text=[dolar(v) if em_dolar else f"{v:.1f}".replace(".", ",") for v in dados[valor]],
+            textposition="outside",
+            textfont={"color": TEXTO},
+            hovertemplate="<b>%{y}</b><br>%{x:,.0f}<extra></extra>",
+        )
+    )
+    if em_dolar:
+        fig.update_xaxes(tickprefix="US$ ", tickformat=",.0f")
+    fig.update_xaxes(range=[0, dados[valor].max() * 1.25], title=valor)
+    return _visual(fig, f"{valor} por {rotulo}", altura=max(260, 40 * len(dados) + 100))
+
+
 def importancia_global(importancia: pd.DataFrame) -> go.Figure:
     """|SHAP| médio das features do modelo final, como % típico de efeito no preço.
 
