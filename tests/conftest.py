@@ -72,14 +72,14 @@ class PreditorFalso:
             contribuicoes=[
                 {
                     "feature": "GrLivArea",
-                    "rotulo": "Área útil acima do solo (pés²)",
+                    "rotulo": "Área útil (pés²)",
                     "valor": "1.800",
                     "shap": 0.2,
                     "efeito_usd": 40_000.0,
                     "efeito_pct": 22.1,
                 }
             ],
-            informados={"Área útil acima do solo (pés²)": "1.800"},
+            informados={"Área útil (pés²)": "1.800"},
             assumidos={},
         )
 
