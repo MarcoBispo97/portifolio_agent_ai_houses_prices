@@ -21,13 +21,14 @@ from tools import Recursos
 
 AVATARES = {"assistant": "🏠", "user": "🧑"}
 MAX_GRAFICOS_LADO_A_LADO = 2  # comparação de cenários: até 2 cascatas por linha
+URL_KAGGLE = "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques/data"
 EXEMPLOS = [
-    "Quanto vale uma casa de qualidade 8, com 2.000 pés² de área útil, em Northridge Heights?",
-    "E se a qualidade fosse 5?",
-    "Uma casa simples de 100 m² em Old Town, qualidade 5. Quanto custa?",
-    "Por que o modelo usa só essas 5 características?",
+    "Quanto vale uma casa de 180 m², 3 quartos, 2 banheiros e 2 vagas num bairro de alto padrão?",
+    "E se o bairro fosse popular?",
+    "Um sobrado de 2 andares, 4 quartos, 3,5 banheiros, em ótimo estado, em Northridge Heights.",
+    "Como você classificou os bairros em popular, médio, alto padrão e luxo?",
     "Qual modelo você usa e qual é a precisão dele?",
-    "Quais são os 5 bairros com a maior mediana de preço?",
+    "Qual é o preço mediano em cada padrão de bairro?",
 ]
 
 
@@ -152,9 +153,16 @@ def mostrar_consultas(consultas: list[dict], indice: int) -> None:
 
 titulo(
     "Valora",
-    "Avaliação de imóveis com IA explicável. Pergunte o preço de uma casa em Ames, Iowa: o "
-    "agente chama o modelo de ML por uma ferramenta e mostra, com SHAP, o que aumenta e o que "
-    "diminui o valor.",
+    "Avaliação de imóveis com IA explicável. Descreva a casa como um comprador (área, quartos, "
+    "banheiros, vagas, estado, andares e padrão do bairro): o agente chama um modelo de ML "
+    "treinado com vendas reais e mostra, com SHAP, o que aumenta e o que diminui o preço.",
+)
+st.markdown(
+    "<p style='text-align:center; font-size:0.85rem; opacity:0.75; margin-top:-0.5rem'>"
+    f"Base de dados: <a href='{URL_KAGGLE}' target='_blank'>House Prices - Advanced Regression "
+    "Techniques</a> (Kaggle, download gratuito): 1.460 vendas de casas em Ames, Iowa (EUA), de "
+    "2006 a 2010, em US$.</p>",
+    unsafe_allow_html=True,
 )
 
 if not os.getenv("GROQ_API_KEY"):  # só esta página precisa da chave
@@ -191,7 +199,7 @@ with st.sidebar:
         f"<span class='pill'>ML: {preditor.nome_modelo}</span>",
         unsafe_allow_html=True,
     )
-    st.markdown("**As 5 características que o modelo usa**")
+    st.markdown(f"**As {len(preditor.esquema)} características que o modelo usa**")
     st.markdown("\n".join(f"- {rotulo(c)}" for c in preditor.esquema))
     st.subheader("Experimente perguntar")
     for exemplo in EXEMPLOS:

@@ -4,8 +4,8 @@ Aqui fica só o que vale para todas as páginas (configuração, estilo glass e 
 Cada página é um script em ``src/paginas/``:
 
 * ``assistente.py``: chat com o agente de IA (LLM + modelo de ML + SHAP);
-* ``simulador.py``: as 5 características da casa num formulário, sem LLM;
-* ``modelo.py``: EDA, comparação de modelos, seleção das características e teste.
+* ``simulador.py``: as 7 características do comprador num formulário, sem LLM;
+* ``modelo.py``: EDA, ablação, PCA + K-Means dos bairros, comparação de modelos e teste.
 
 Rodar a partir da raiz do projeto:
     streamlit run src/app.py

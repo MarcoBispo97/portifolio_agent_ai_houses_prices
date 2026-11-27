@@ -1,7 +1,7 @@
-"""Página "Simulador de preço": mude as 5 características e veja o preço e o SHAP na hora.
+"""Página "Simulador de preço": mude as características e veja o preço e o SHAP na hora.
 
-Usa só o modelo de ML (sem LLM e sem chave de API). Os campos são as características que o
-modelo usa, na ordem em que a seleção forward as escolheu.
+Usa só o modelo de ML (sem LLM e sem chave de API). Os campos são as 7 características do
+comprador que o modelo usa, na ordem do ``config.yaml``.
 """
 
 import streamlit as st
@@ -46,24 +46,27 @@ with coluna_form, st.container(border=True):
                 min_value=0 if inteiro else 0.0,
                 value=int(spec["padrao"]) if inteiro else float(spec["padrao"]),
                 step=1 if inteiro else 0.5,
+                format=None if inteiro else "%.1f",
                 help=ajuda,
                 key=chave,
             )
             if "pés²" in spec["rotulo"]:
                 st.caption(f"≈ {casa[coluna] / PES2_POR_M2:,.0f} m²".replace(",", "."))
         else:
-            opcoes = spec["opcoes"]
+            opcoes, extras = spec["opcoes"], spec.get("significados")
             casa[coluna] = st.selectbox(
                 spec["rotulo"],
                 opcoes,
                 index=opcoes.index(spec["padrao"]),
-                format_func=lambda codigo, c=coluna: (
+                format_func=lambda codigo, c=coluna, e=extras: (
                     codigo
-                    if significado(c, codigo) == codigo
+                    if e or significado(c, codigo) == codigo
                     else f"{significado(c, codigo)} ({codigo})"
                 ),
                 key=chave,
             )
+            if extras:  # ex.: quais bairros formam o padrão escolhido
+                st.caption(extras[casa[coluna]].capitalize())
 
 previsao = preditor.prever(casa)
 with coluna_resultado:
