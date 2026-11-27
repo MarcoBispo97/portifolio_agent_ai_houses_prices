@@ -3,8 +3,12 @@
 A mesma função roda no treino e quando o agente pede um preço, então a casa é sempre
 descrita para o modelo do mesmo jeito.
 
-Cada feature criada declara as colunas brutas de que depende (``DEPENDENCIAS``). Depois da
-seleção, é assim que o app sabe quais campos pedir ao usuário.
+Cada feature criada declara as colunas brutas de que depende (``DEPENDENCIAS``): uma delas só
+entra no modelo final quando todas as suas colunas estão entre as entradas do usuário.
+
+As 7 entradas do comprador (área, quartos, banheiros, vagas, estado, andares e padrão do
+bairro) vêm prontas da silver: ``TotalBath`` e ``Stories`` são criadas na limpeza e
+``NeighborhoodClass`` no EDA dos bairros (``EDA/util_etl``).
 """
 
 from __future__ import annotations
@@ -28,7 +32,12 @@ COLUNAS_QUALIDADE = [
     "GarageCond",
     "PoolQC",
 ]
+# Padrão do bairro (EDA/EDA_bairros.ipynb): do mais barato ao mais caro.
+COLUNA_CLASSE_BAIRRO = "NeighborhoodClass"
+CLASSES_BAIRRO = ["Popular", "Médio", "Alto padrão", "Luxo"]
+
 ESCALAS_ORDINAIS = {
+    COLUNA_CLASSE_BAIRRO: {classe: i + 1 for i, classe in enumerate(CLASSES_BAIRRO)},
     "BsmtExposure": {"None": 0, "No": 1, "Mn": 2, "Av": 3, "Gd": 4},
     "GarageFinish": {"None": 0, "Unf": 1, "RFn": 2, "Fin": 3},
     "CentralAir": {"N": 0, "Y": 1},
@@ -37,13 +46,9 @@ ESCALAS_ORDINAIS = {
 
 COLUNAS_VARANDA = ["WoodDeckSF", "OpenPorchSF", "EnclosedPorch", "3SsnPorch", "ScreenPorch"]
 
-# Dados da venda, não da casa: ficam fora da escolha das 5 características.
-COLUNAS_DA_VENDA = ["SaleCondition", "SaleType", "YrSold", "MoSold"]
-
 # Feature criada -> colunas brutas de que ela depende.
 DEPENDENCIAS = {
     "TotalSF": ["TotalBsmtSF", "1stFlrSF", "2ndFlrSF"],
-    "TotalBath": ["FullBath", "HalfBath", "BsmtFullBath", "BsmtHalfBath"],
     "HouseAge": ["YrSold", "YearBuilt"],
     "YearsSinceRemodel": ["YrSold", "YearRemodAdd"],
     "TotalPorchSF": COLUNAS_VARANDA,
@@ -54,7 +59,7 @@ DEPENDENCIAS = {
 ROTULOS = {
     "OverallQual": "Qualidade geral (1-10)",
     "OverallCond": "Estado de conservação (1-10)",
-    "GrLivArea": "Área útil acima do solo (pés²)",
+    "GrLivArea": "Área útil (pés²)",
     "TotalSF": "Área total com porão (pés²)",
     "TotalBsmtSF": "Área do porão (pés²)",
     "1stFlrSF": "Área do 1º andar (pés²)",
@@ -74,11 +79,13 @@ ROTULOS = {
     "HouseAge": "Idade da casa na venda (anos)",
     "YearsSinceRemodel": "Anos desde a reforma",
     "TotalBath": "Banheiros (lavabo = 0,5)",
+    "Stories": "Andares",
     "FullBath": "Banheiros completos",
     "HalfBath": "Lavabos",
     "BsmtFullBath": "Banheiros completos no porão",
     "BsmtHalfBath": "Lavabos no porão",
     "Neighborhood": "Bairro",
+    COLUNA_CLASSE_BAIRRO: "Padrão do bairro",
     "MSZoning": "Zoneamento",
     "MSSubClass": "Tipo de moradia",
     "KitchenQual": "Qualidade da cozinha",
@@ -92,7 +99,7 @@ ROTULOS = {
     "TotalPorchSF": "Área de varandas e deck (pés²)",
     "QualityLivingArea": "Qualidade x área útil",
     "TotRmsAbvGrd": "Cômodos acima do solo",
-    "BedroomAbvGr": "Quartos acima do solo",
+    "BedroomAbvGr": "Quartos",
     "KitchenAbvGr": "Cozinhas acima do solo",
     "MasVnrArea": "Área de revestimento de alvenaria (pés²)",
     "Foundation": "Fundação",
@@ -193,21 +200,25 @@ def rotulo(feature: str) -> str:
         feature: Nome da coluna, ex.: ``"GrLivArea"``.
 
     Returns:
-        Ex.: ``"Área útil acima do solo (pés²)"``.
+        Ex.: ``"Área útil (pés²)"``.
     """
     return ROTULOS.get(feature, feature)
 
 
-def significado(feature: str, codigo) -> str:
+def significado(feature: str, codigo, extras: dict | None = None) -> str:
     """Significado de um código, ex.: ``("Neighborhood", "NridgHt")`` -> ``"Northridge Heights"``.
 
     Args:
         feature: Nome da coluna.
         codigo: Código da categoria, como está nos dados.
+        extras: Significados calculados no treino (``esquema_entradas.json``), que valem mais
+            que os fixos; ex.: os bairros de cada padrão de bairro.
 
     Returns:
         O significado, ou o próprio código quando não há.
     """
+    if extras and codigo in extras:
+        return extras[codigo]
     return SIGNIFICADOS.get(feature, {}).get(codigo, str(codigo))
 
 
@@ -230,9 +241,6 @@ def criar_features(silver: pd.DataFrame) -> pd.DataFrame:
             X[coluna] = X[coluna].map(escala).fillna(0).astype(float)
 
     X["TotalSF"] = X["TotalBsmtSF"] + X["1stFlrSF"] + X["2ndFlrSF"]
-    X["TotalBath"] = (
-        X["FullBath"] + 0.5 * X["HalfBath"] + X["BsmtFullBath"] + 0.5 * X["BsmtHalfBath"]
-    )
     X["HouseAge"] = (X["YrSold"] - X["YearBuilt"]).clip(lower=0)
     X["YearsSinceRemodel"] = (X["YrSold"] - X["YearRemodAdd"]).clip(lower=0)
     X["TotalPorchSF"] = X[COLUNAS_VARANDA].sum(axis=1)
