@@ -1,59 +1,35 @@
 {
-  "OverallQual": {
-    "rotulo": "Qualidade geral (1-10)",
-    "tipo": "numero",
-    "inteiro": true,
-    "min": 1.0,
-    "max": 10.0,
-    "padrao": 6.0
-  },
   "GrLivArea": {
-    "rotulo": "Área útil acima do solo (pés²)",
+    "rotulo": "Área útil (pés²)",
     "tipo": "numero",
     "inteiro": true,
     "min": 334.0,
     "max": 4476.0,
     "padrao": 1461.5
   },
-  "Neighborhood": {
-    "rotulo": "Bairro",
-    "tipo": "categoria",
-    "opcoes": [
-      "NAmes",
-      "CollgCr",
-      "OldTown",
-      "Edwards",
-      "Somerst",
-      "Gilbert",
-      "NridgHt",
-      "Sawyer",
-      "NWAmes",
-      "SawyerW",
-      "BrkSide",
-      "Crawfor",
-      "Mitchel",
-      "NoRidge",
-      "Timber",
-      "IDOTRR",
-      "ClearCr",
-      "StoneBr",
-      "SWISU",
-      "MeadowV",
-      "Blmngtn",
-      "BrDale",
-      "Veenker",
-      "NPkVill",
-      "Blueste"
-    ],
-    "padrao": "NAmes"
-  },
-  "BsmtFinSF1": {
-    "rotulo": "Área acabada do porão (pés²)",
+  "BedroomAbvGr": {
+    "rotulo": "Quartos",
     "tipo": "numero",
     "inteiro": true,
     "min": 0.0,
-    "max": 2188.0,
-    "padrao": 382.0
+    "max": 8.0,
+    "padrao": 3.0
+  },
+  "TotalBath": {
+    "rotulo": "Banheiros (lavabo = 0,5)",
+    "tipo": "numero",
+    "inteiro": false,
+    "min": 1.0,
+    "max": 6.0,
+    "padrao": 2.0
+  },
+  "GarageCars": {
+    "rotulo": "Vagas na garagem",
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 0.0,
+    "max": 4.0,
+    "padrao": 2.0
   },
   "OverallCond": {
     "rotulo": "Estado de conservação (1-10)",
@@ -62,5 +38,30 @@
     "min": 1.0,
     "max": 9.0,
     "padrao": 5.0
+  },
+  "Stories": {
+    "rotulo": "Andares",
+    "tipo": "numero",
+    "inteiro": true,
+    "min": 1.0,
+    "max": 2.0,
+    "padrao": 1.0
+  },
+  "NeighborhoodClass": {
+    "rotulo": "Padrão do bairro",
+    "tipo": "categoria",
+    "opcoes": [
+      "Popular",
+      "Médio",
+      "Alto padrão",
+      "Luxo"
+    ],
+    "padrao": "Alto padrão",
+    "significados": {
+      "Alto padrão": "bairros Bloomington Heights, Clear Creek, College Creek, Gilbert, Sawyer West, Somerset, Timberland, Veenker",
+      "Luxo": "bairros Northridge, Northridge Heights, Stone Brook",
+      "Médio": "bairros Crawford, Mitchell, North Ames, Northpark Villa, Northwest Ames",
+      "Popular": "bairros Bluestem, Briardale, Brookside, Edwards, Iowa DOT and Rail Road, Meadow Village, Old Town, Sawyer, South & West of Iowa State University"
+    }
   }
 }

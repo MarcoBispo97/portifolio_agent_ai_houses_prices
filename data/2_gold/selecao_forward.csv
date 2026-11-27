@@ -1,6 +1,0 @@
-passo,caracteristica,rotulo,cv_rmse
-1,OverallQual,Qualidade geral (1-10),0.23067
-2,GrLivArea,Área útil acima do solo (pés²),0.19265
-3,Neighborhood,Bairro,0.16476
-4,BsmtFinSF1,Área acabada do porão (pés²),0.15337
-5,OverallCond,Estado de conservação (1-10),0.14563

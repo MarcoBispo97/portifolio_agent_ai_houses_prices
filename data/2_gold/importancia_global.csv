@@ -1,7 +1,8 @@
 feature,rotulo,shap_medio_abs,efeito_tipico_pct
-GrLivArea,Área útil acima do solo (pés²),0.13971,14.99
-OverallQual,Qualidade geral (1-10),0.1312,14.02
-Neighborhood,Bairro,0.08614,9.0
-BsmtFinSF1,Área acabada do porão (pés²),0.05455,5.61
-OverallCond,Estado de conservação (1-10),0.03448,3.51
-QualityLivingArea,Qualidade x área útil,0.01986,2.01
+GrLivArea,Área útil (pés²),0.16475,17.91
+NeighborhoodClass,Padrão do bairro,0.10165,10.7
+TotalBath,"Banheiros (lavabo = 0,5)",0.06644,6.87
+Stories,Andares,0.05647,5.81
+GarageCars,Vagas na garagem,0.04935,5.06
+OverallCond,Estado de conservação (1-10),0.03849,3.92
+BedroomAbvGr,Quartos,0.02361,2.39
