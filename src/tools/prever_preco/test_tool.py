@@ -42,7 +42,8 @@ def test_schema_tem_um_parametro_opcional_por_caracteristica():
     propriedades = schema["parameters"]["properties"]
     assert list(propriedades) == list(ESQUEMA)
     assert "required" not in schema["parameters"]  # tudo opcional: casas parecidas completam
-    assert propriedades["GrLivArea"]["type"] == ["integer", "null"]
+    # decimal aceito: o Groq recusaria 1937.52 (m² convertidos) num campo "integer"
+    assert propriedades["GrLivArea"]["type"] == ["number", "null"]
     assert "334 a 4476" in propriedades["GrLivArea"]["description"]
 
 
