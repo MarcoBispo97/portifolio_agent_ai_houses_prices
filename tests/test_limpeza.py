@@ -44,6 +44,21 @@ def test_venda_parcial_atipica_sai_e_fica_registrada():
     assert limpeza.relatorio().iloc[-1]["linhas"] == 1
 
 
+def test_banheiros_contam_lavabo_como_meio_e_andares_vem_do_2o_andar():
+    bronze = pd.DataFrame(
+        {
+            "FullBath": [2, 1],
+            "HalfBath": [1, 0],
+            "BsmtFullBath": [1, 0],
+            "BsmtHalfBath": [0, 1],
+            "2ndFlrSF": [700, 0],
+        }
+    )
+    df = LimparCasas(bronze).colunas_do_comprador().df
+    assert df["TotalBath"].tolist() == [3.5, 1.5]
+    assert df["Stories"].tolist() == [2, 1]
+
+
 def test_codigo_vira_categoria_e_a_bronze_nao_muda():
     bronze = linhas_bronze()
     df = LimparCasas(bronze).codigos_como_categoria(["MSSubClass"]).df
