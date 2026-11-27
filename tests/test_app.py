@@ -17,13 +17,13 @@ def abrir(pagina: str) -> AppTest:
     return app.run()
 
 
-def test_simulador_mostra_5_campos_e_recalcula_ao_mudar():
+def test_simulador_mostra_7_campos_e_recalcula_ao_mudar():
     app = abrir("simulador.py")
     assert not app.exception
-    assert len(app.number_input) + len(app.selectbox) == 5
+    assert len(app.number_input) + len(app.selectbox) == 7
     primeiro = next(m.value for m in app.markdown if "price-card" in m.value)
 
-    app.number_input(key="sim_OverallQual").set_value(10).run()
+    app.selectbox(key="sim_NeighborhoodClass").set_value("Luxo").run()
     assert not app.exception
     segundo = next(m.value for m in app.markdown if "price-card" in m.value)
     assert primeiro != segundo
@@ -32,8 +32,35 @@ def test_simulador_mostra_5_campos_e_recalcula_ao_mudar():
 def test_pagina_do_modelo_abre_todas_as_abas():
     app = abrir("modelo.py")
     assert not app.exception
-    assert len(app.metric) == 5
     assert app.metric[3].label == "R² em casas novas"
+    assert "usada pelo modelo" in app.success[0].value  # aba do PCA começa na config do modelo
+
+
+def test_pca_e_kmeans_interativos_recalculam_ao_mudar_os_controles():
+    app = abrir("modelo.py")
+    silhueta_do_modelo = next(m.value for m in app.metric if m.label == "Silhueta")
+
+    app.slider(key="pca_k").set_value(3).run()
+    assert not app.exception
+    assert not app.success  # saiu da configuração do modelo
+    assert next(m.value for m in app.metric if m.label == "Silhueta") != silhueta_do_modelo
+    grupos = [list(tabela.value.index) for tabela in app.dataframe]
+    assert ["Grupo 1", "Grupo 2", "Grupo 3"] in grupos
+
+    app.radio(key="pca_espaco").set_value("so_preco").run()
+    assert not app.exception
+    app.multiselect(key="pca_variaveis").set_value(["qualidade"]).run()
+    assert not app.exception  # 1 variável basta quando o cluster é só pelo preço
+
+
+def test_quatro_grupos_de_outro_jeito_nao_recebem_os_nomes_do_modelo():
+    """PC1 + PC2 com k = 4 dá outros grupos: chamá-los de "Luxo" enganaria quem explora."""
+    app = abrir("modelo.py")
+    app.radio(key="pca_espaco").set_value("pc1_pc2").run()
+    assert not app.exception
+    grupos = [list(tabela.value.index) for tabela in app.dataframe]
+    assert ["Grupo 1", "Grupo 2", "Grupo 3", "Grupo 4"] in grupos
+    assert not any("Luxo" in g for g in grupos)
 
 
 def test_chat_mostra_a_cascata_shap_na_propria_mensagem(monkeypatch):
@@ -41,14 +68,16 @@ def test_chat_mostra_a_cascata_shap_na_propria_mensagem(monkeypatch):
 
     monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")  # o cliente é criado, mas não é chamado
     preditor = PreditorDePreco.carregar()
-    cenarios = [preditor.prever({"OverallQual": q, "GrLivArea": 2000}) for q in (5, 8)]
+    cenarios = [
+        preditor.prever({"GrLivArea": 2000, "NeighborhoodClass": c}) for c in ("Popular", "Luxo")
+    ]
     consultas = [
         {"tool": "prever_preco", "entrada": "", "resultado": p, "retorno": "", "erro": None}
         for p in cenarios
     ]
     app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
     app.session_state["mensagens"] = [
-        {"role": "user", "content": "Compare qualidade 5 e 8"},
+        {"role": "user", "content": "Compare bairro popular e de luxo"},
         {"role": "assistant", "content": "Comparação:", "consultas": consultas},
     ]
     app.run()
@@ -65,7 +94,7 @@ def test_chat_mostra_antes_e_depois_de_uma_comparacao(monkeypatch):
 
     monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")
     comparacao = PreditorDePreco.carregar().comparar(
-        {"OverallQual": 8, "GrLivArea": 2000}, {"OverallQual": 5}
+        {"GrLivArea": 2000, "NeighborhoodClass": "Luxo"}, {"NeighborhoodClass": "Popular"}
     )
     consulta = {
         "tool": "comparar_cenarios",
@@ -76,7 +105,7 @@ def test_chat_mostra_antes_e_depois_de_uma_comparacao(monkeypatch):
     }
     app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
     app.session_state["mensagens"] = [
-        {"role": "user", "content": "E se a qualidade fosse 5?"},
+        {"role": "user", "content": "E se o bairro fosse popular?"},
         {"role": "assistant", "content": "Cai.", "consultas": [consulta]},
     ]
     app.run()
