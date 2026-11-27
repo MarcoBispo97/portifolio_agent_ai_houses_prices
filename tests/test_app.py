@@ -84,7 +84,7 @@ def test_chat_mostra_a_cascata_shap_na_propria_mensagem(monkeypatch):
     assert not app.exception
     graficos = app.get("plotly_chart")
     assert len(graficos) == 2  # uma cascata por cenário, na mensagem (e não no expander)
-    assert all(g.proto.id.split("-")[-1].startswith("shap_chat_") for g in graficos)
+    assert all(g.proto.id.split("-")[-1].startswith("grafico_chat_") for g in graficos)
     titulo = json.loads(graficos[1].proto.spec)["layout"]["title"]["text"]
     assert titulo.startswith("Cenário 2: US$ ")
 
@@ -112,6 +112,55 @@ def test_chat_mostra_antes_e_depois_de_uma_comparacao(monkeypatch):
     assert not app.exception
     titulos = [json.loads(g.proto.spec)["layout"]["title"]["text"] for g in app.get("plotly_chart")]
     assert [t.split(":")[0] for t in titulos] == ["Antes", "Depois"]
+
+
+def titulos_dos_graficos(app: AppTest) -> list[str]:
+    return [json.loads(g.proto.spec)["layout"]["title"]["text"] for g in app.get("plotly_chart")]
+
+
+def test_pergunta_sobre_os_bairros_mostra_clusters_e_shap_no_chat(monkeypatch):
+    from tools.explicar_modelo import tool
+
+    monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")
+    relatorios, _ = tool.executar({"assunto": "bairros"}, None)
+    consulta = {"tool": "explicar_modelo", "entrada": "", "resultado": relatorios, "retorno": ""}
+    app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
+    app.session_state["mensagens"] = [
+        {"role": "user", "content": "Como você classificou os bairros?"},
+        {
+            "role": "assistant",
+            "content": "Com PCA + K-Means.",
+            "consultas": [consulta | {"erro": None}],
+        },
+    ]
+    app.run()
+    assert not app.exception
+    titulos = titulos_dos_graficos(app)
+    assert titulos[0] == "Os 25 bairros agrupados pelo K-Means"
+    assert titulos[1].startswith("O que pesa no preço")  # SHAP global
+
+
+def test_resultado_do_sql_vira_grafico_de_barras_no_chat(monkeypatch):
+    import pandas as pd
+
+    monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")
+    tabela = pd.DataFrame(
+        {"NeighborhoodClass": ["Luxo", "Popular", "Médio"], "mediana": [290_000, 120_000, 156_000]}
+    )
+    consulta = {"tool": "consultar_dados", "entrada": "SELECT ...", "resultado": tabela}
+    app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
+    app.session_state["mensagens"] = [
+        {"role": "user", "content": "Preço mediano por padrão de bairro?"},
+        {
+            "role": "assistant",
+            "content": "Veja.",
+            "consultas": [consulta | {"retorno": "", "erro": None}],
+        },
+    ]
+    app.run()
+    assert not app.exception
+    barras = json.loads(app.get("plotly_chart")[0].proto.spec)["data"][0]
+    assert barras["y"] == ["Luxo", "Médio", "Popular"]  # de baixo para cima: Popular no topo
 
 
 def test_no_deploy_a_chave_vem_do_cofre_de_segredos(monkeypatch):
