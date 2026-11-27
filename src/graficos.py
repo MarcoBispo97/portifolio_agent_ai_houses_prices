@@ -3,14 +3,18 @@
 Cor pela função que ela cumpre:
 
 * o SHAP é divergente: azul AUMENTA o preço, vermelho DIMINUI, cinza para os totais;
-* gráficos de uma série usam o azul do Kaggle; quando há destaque (modelo vencedor,
-  características escolhidas), só o destaque é azul e o resto fica cinza.
+* gráficos de uma série usam o azul do Kaggle; quando há destaque (modelo vencedor), só o
+  destaque é azul e o resto fica cinza;
+* o padrão do bairro é uma escala ordenada: tons de azul do mais claro (Popular) ao mais
+  forte (Luxo).
 """
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.colors import sample_colorscale
 
 from ml.preditor import Previsao
 
@@ -162,64 +166,155 @@ def comparacao_modelos(comparacao: pd.DataFrame, titulo: str) -> go.Figure:
     return _visual(fig, titulo, altura=460)
 
 
-def ranking_caracteristicas(ranking: pd.DataFrame, escolhidas: list[str], n: int) -> go.Figure:
-    """Importância SHAP das características candidatas, com as escolhidas em destaque.
+def ablacao(tabela: pd.DataFrame) -> go.Figure:
+    """Quanto o erro de CV sobe sem cada característica do comprador.
 
     Args:
-        ranking: ``ranking_caracteristicas.csv``.
-        escolhidas: As características que a seleção forward escolheu.
-        n: Quantas candidatas mostrar.
+        tabela: ``ablacao_entradas.csv``.
 
     Returns:
-        Barras horizontais, mais importante no topo.
+        Barras horizontais, a que mais faz falta no topo.
     """
-    dados = ranking.head(n).iloc[::-1]
-    cores = [AZUL_KAGGLE if c in escolhidas else NEUTRO for c in dados["caracteristica"]]
+    dados = tabela.iloc[::-1]
     fig = go.Figure(
         go.Bar(
-            x=dados["importancia"],
+            x=dados["aumento_do_erro"],
             y=dados["rotulo"],
             orientation="h",
-            marker={"color": cores, "cornerradius": 4},
-            hovertemplate="<b>%{y}</b><br>|SHAP| médio %{x:.4f}<extra></extra>",
+            marker={"color": AZUL_KAGGLE, "cornerradius": 4},
+            text=dados["aumento_do_erro"].map(lambda v: f"+{v:.3f}".replace(".", ",")),
+            textposition="outside",
+            textfont={"color": TEXTO},
+            hovertemplate="<b>Sem %{y}</b><br>o RMSLE sobe %{x:.4f}<extra></extra>",
         )
     )
-    return _visual(fig, f"As {n} candidatas pelo SHAP (azul = escolhidas)", altura=420)
+    fig.update_xaxes(
+        title="aumento do RMSLE na CV ao tirar a característica",
+        range=[min(0, dados["aumento_do_erro"].min()), dados["aumento_do_erro"].max() * 1.2],
+    )
+    return _visual(fig, "Quanto cada característica faz falta", altura=420)
 
 
-def selecao_forward(selecao: pd.DataFrame, cv_todas: float) -> go.Figure:
-    """Erro de CV a cada característica adicionada, contra o modelo com todas as features.
+def tons_ordenados(n: int) -> list[str]:
+    """``n`` tons de azul, do mais claro (mais barato) ao azul Kaggle (mais caro).
 
     Args:
-        selecao: ``selecao_forward.csv``.
-        cv_todas: RMSLE de CV do melhor modelo com todas as features.
+        n: Quantos grupos.
 
     Returns:
-        Gráfico de linha com a referência tracejada.
+        Cores em hexadecimal.
     """
-    rotulos = [f"{p}. + {r}" for p, r in zip(selecao["passo"], selecao["rotulo"], strict=True)]
+    escala = [[0, "#e6f6ff"], [0.5, "#4cb5f2"], [1, "#2353d6"]]
+    return sample_colorscale(escala, np.linspace(0, 1, n), colortype="rgb")
+
+
+def variancia_pca(pca) -> go.Figure:
+    """Variância explicada por componente, com a acumulada em linha.
+
+    Args:
+        pca: ``sklearn.decomposition.PCA`` ajustado.
+
+    Returns:
+        Barras (PC1 em destaque) + linha acumulada.
+    """
+    variancia = pca.explained_variance_ratio_ * 100
+    nomes = [f"PC{i + 1}" for i in range(len(variancia))]
     fig = go.Figure(
-        go.Scatter(
-            x=rotulos,
-            y=selecao["cv_rmse"],
-            mode="lines+markers+text",
-            line={"color": AZUL_KAGGLE, "width": 2},
-            marker={"size": 10},
-            text=selecao["cv_rmse"].map(lambda v: f"{v:.3f}".replace(".", ",")),
-            textposition="top center",
+        go.Bar(
+            x=nomes,
+            y=variancia,
+            marker={"color": [AZUL_KAGGLE] + [NEUTRO] * (len(nomes) - 1), "cornerradius": 4},
+            text=[f"{v:.0f}%" for v in variancia],
+            textposition="outside",
             textfont={"color": TEXTO},
-            hovertemplate="%{x}<br>RMSLE na CV %{y:.4f}<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>%{y:.1f}% da variância<extra></extra>",
         )
     )
-    fig.add_hline(
-        y=cv_todas,
-        line={"color": TEXTO_SUAVE, "dash": "dot", "width": 1},
-        annotation_text=f"todas as features: {cv_todas:.3f}".replace(".", ","),
-        annotation_font_color=TEXTO_SUAVE,
-        annotation_position="top right",
+    fig.add_trace(
+        go.Scatter(
+            x=nomes,
+            y=variancia.cumsum(),
+            mode="lines+markers",
+            line={"color": TEXTO_SUAVE, "width": 2},
+            marker={"size": 8},
+            hovertemplate="até %{x}: %{y:.1f}% acumulado<extra></extra>",
+        )
     )
-    fig.update_yaxes(title="RMSLE na CV (menor = melhor)")
-    return _visual(fig, "Seleção forward: uma característica por vez", altura=420)
+    fig.update_yaxes(title="% da variância (linha = acumulada)", range=[0, 108])
+    return _visual(fig, "PCA: variância explicada por componente", altura=380)
+
+
+def pesos_pc1(pca, rotulos: list[str]) -> go.Figure:
+    """Peso de cada variável do perfil na PC1 (o "padrão do bairro").
+
+    Args:
+        pca: PCA ajustado, com a PC1 já orientada para crescer com o preço.
+        rotulos: Nome de cada variável, na ordem das colunas do PCA.
+
+    Returns:
+        Barras divergentes: azul sobe o padrão, vermelho desce.
+    """
+    pesos = pd.Series(pca.components_[0], index=rotulos).sort_values()
+    fig = go.Figure(
+        go.Bar(
+            x=pesos.values,
+            y=pesos.index,
+            orientation="h",
+            marker={"color": [SOBE if v >= 0 else DESCE for v in pesos], "cornerradius": 4},
+            hovertemplate="<b>%{y}</b><br>peso na PC1 %{x:.2f}<extra></extra>",
+        )
+    )
+    fig.update_xaxes(title="peso na PC1")
+    return _visual(fig, "O que forma a PC1 (padrão do bairro)", altura=380)
+
+
+def clusters_de_bairros(
+    perfil: pd.DataFrame, x: str, y: str, titulo_x: str, titulo_y: str, ordem: list[str]
+) -> go.Figure:
+    """Os bairros num plano, uma série por grupo do K-Means, do mais barato ao mais caro.
+
+    Args:
+        perfil: Perfil dos bairros com ``classe``, ``nome`` e ``casas``.
+        x: Coluna do eixo x.
+        y: Coluna do eixo y.
+        titulo_x: Título do eixo x.
+        titulo_y: Título do eixo y.
+        ordem: Nomes dos grupos, do mais barato ao mais caro.
+
+    Returns:
+        Dispersão com legenda (um grupo por cor) e o nome do bairro no hover.
+    """
+    fig = go.Figure()
+    for classe, cor in zip(ordem, tons_ordenados(len(ordem)), strict=True):
+        grupo = perfil[perfil["classe"] == classe]
+        fig.add_trace(
+            go.Scatter(
+                x=grupo[x],
+                y=grupo[y],
+                mode="markers",
+                name=classe,
+                marker={
+                    "color": cor,
+                    "size": 8 + 10 * np.sqrt(grupo["casas"] / perfil["casas"].max()),
+                    "line": {"color": "rgba(255, 255, 255, 0.55)", "width": 1.5},
+                },
+                customdata=grupo[["nome", "casas", "preco_mediano"]].to_numpy(dtype=object),
+                hovertemplate="<b>%{customdata[0]}</b><br>preço mediano US$ %{customdata[2]:,.0f}"
+                "<br>%{customdata[1]} vendas no treino<extra>" + classe + "</extra>",
+            )
+        )
+    fig.update_xaxes(title=titulo_x)
+    fig.update_yaxes(title=titulo_y)
+    for eixo, coluna in ((fig.update_xaxes, x), (fig.update_yaxes, y)):
+        if coluna.startswith("preco"):  # eixo em dólares: US$ 300.000
+            eixo(tickprefix="US$ ", tickformat=",.0f")
+    figura = _visual(fig, "Os 25 bairros agrupados pelo K-Means", altura=460)
+    figura.update_layout(
+        showlegend=True,
+        legend={"orientation": "h", "y": -0.2, "title": {"text": "Grupo "}},
+        margin={"l": 10, "r": 20, "t": 50, "b": 70},
+    )
+    return figura
 
 
 def importancia_global(importancia: pd.DataFrame) -> go.Figure:
