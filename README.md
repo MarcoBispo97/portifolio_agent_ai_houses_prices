@@ -6,10 +6,14 @@
 
 Projeto de portfólio de ponta a ponta que junta **IA clássica** e **agente de IA**:
 
-- um modelo de regressão treinado com a base **House Prices** do Kaggle (Ames, Iowa) prevê o
-  preço a partir de **apenas 5 características da casa**;
-- um agente de exemplo com LLM (Groq, tool calling) obtém esse preço **por uma ferramenta**,
-  nunca chutando;
+- um modelo de regressão treinado com a base
+  [**House Prices** do Kaggle](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques/data)
+  (vendas reais de Ames, Iowa) prevê o preço a partir de **7 características que qualquer
+  comprador sabe responder**: área útil, quartos, banheiros, vagas na garagem, estado de
+  conservação, andares e **padrão do bairro**;
+- o padrão do bairro (Popular, Médio, Alto padrão, Luxo) é criado com **PCA + K-Means** sobre
+  o perfil dos 25 bairros, em vez de pedir ao usuário nomes que ele não conhece;
+- um agente com LLM (Groq, tool calling) obtém o preço **por uma ferramenta**, nunca chutando;
 - a mesma ferramenta devolve os **valores SHAP** da previsão, e o agente explica no chat o que
   aumenta e o que diminui o preço, em dólares e em %.
 
@@ -18,23 +22,23 @@ Projeto de portfólio de ponta a ponta que junta **IA clássica** e **agente de 
 [![Valora rodando: o agente compara dois cenários e mostra as cascatas SHAP de antes e depois na própria conversa](docs/capa_demo.jpg)](docs/valora_demo.mp4)
 
 **[▶ Assistir ao vídeo (2 min, MP4)](docs/valora_demo.mp4)**: gravação real do app, com o LLM
-respondendo de verdade. O usuário pergunta o preço de uma casa, o agente chama o modelo de ML e
-a cascata SHAP aparece na conversa; depois o simulador muda as 5 características, a página do
-modelo mostra a seleção e a comparação, e o "e se a qualidade fosse 5?" compara os dois
-cenários com a diferença calculada pelo código.
+respondendo de verdade: o agente precifica uma casa, a cascata SHAP aparece na conversa e o
+"e se...?" compara dois cenários com a diferença calculada pelo código. *O vídeo foi gravado
+na versão anterior, com outras características; o fluxo do app é o mesmo.*
 
 ```
-data/0_bronze ──notebook EDA + util_etl──> data/1_silver ──src/treinar.py──> data/2_gold
- (CSV Kaggle)    (análise, limpeza)          (CSV limpo)    (8 modelos,      (modelo + SHAP
-                                                 │           blends, SHAP,     + relatórios)
-                                                 │           seleção forward)      │
-                                                 ▼                                 ▼
-                                  consultar_dados (SQL, DuckDB)      prever_preco (ML + SHAP)
-                                                 └───────────────┬─────────────────┘
-                                                                 ▼          explicar_modelo
-                                         Agente (Groq, gpt-oss-120b, tool calling) ◄──┘
-                                                                 ▼
-                                  App Streamlit "glass": Assistente · Simulador de preço · Modelo e EDA
+data/0_bronze ─EDA_casas.ipynb─> data/1_silver ─EDA_bairros.ipynb─> data/1_silver ─src/treinar.py─> data/2_gold
+ (CSV Kaggle)   (análise,          (CSV limpo +     (perfil dos bairros  (+ padrão do    (8 modelos,     (modelo + SHAP
+                 limpeza)           banheiros,        → PCA → K-Means)    bairro)         blends,         + relatórios)
+                                    andares)                                   │          ablação)             │
+                                                                               ▼                               ▼
+                                                              consultar_dados (SQL, DuckDB)    prever_preco (ML + SHAP)
+                                                                               └──────────────┬────────────────┘
+                                                                                              ▼          explicar_modelo
+                                                                   Agente (Groq, gpt-oss-120b, tool calling) ◄──┘
+                                                                                              ▼
+                                               App Streamlit "glass": Assistente · Simulador de preço · Modelo e EDA
+                                                                         (com PCA + K-Means interativo)
 ```
 
 ## Sumário
@@ -42,12 +46,13 @@ data/0_bronze ──notebook EDA + util_etl──> data/1_silver ──src/trein
 1. [Como rodar](#como-rodar)
 2. [Estrutura do repositório](#estrutura-do-repositório)
 3. [Dados e EDA](#1-dados-e-eda)
-4. [As 5 características e o melhor modelo](#2-as-5-características-e-o-melhor-modelo)
-5. [Explicando um preço com SHAP](#3-explicando-um-preço-com-shap)
-6. [O agente de IA](#4-o-agente-de-ia)
-7. [O app](#5-o-app)
-8. [Testes](#6-testes)
-9. [Limitações e próximos passos](#7-limitações-e-próximos-passos)
+4. [O padrão do bairro: PCA + K-Means](#2-o-padrão-do-bairro-pca--k-means)
+5. [As 7 características e o melhor modelo](#3-as-7-características-e-o-melhor-modelo)
+6. [Explicando um preço com SHAP](#4-explicando-um-preço-com-shap)
+7. [O agente de IA](#5-o-agente-de-ia)
+8. [O app](#6-o-app)
+9. [Testes](#7-testes)
+10. [Limitações e próximos passos](#8-limitações-e-próximos-passos)
 
 ---
 
@@ -56,11 +61,11 @@ data/0_bronze ──notebook EDA + util_etl──> data/1_silver ──src/trein
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Linux/Mac: source .venv/bin/activate
-pip install -r requirements-dev.txt   # app + notebook, testes e lint
+pip install -r requirements-dev.txt   # app + notebooks, testes e lint
 ```
 
 O `requirements.txt` tem só o que o app usa (é o que o deploy instala); o
-`requirements-dev.txt` acrescenta notebook, testes e lint.
+`requirements-dev.txt` acrescenta notebooks, testes e lint.
 
 Crie um arquivo `.env` na raiz (veja o `.env.example`) com uma chave gratuita do Groq. Ele
 fica fora do git:
@@ -72,20 +77,22 @@ GROQ_API_KEY=...        # https://console.groq.com/keys
 | Passo | Comando |
 | --- | --- |
 | Limpar os dados (bronze → silver) | rodar `EDA/EDA_casas.ipynb` |
-| Treinar, selecionar e comparar (silver → gold, ~5 min na CPU) | `python src/treinar.py` |
-| Rodar os testes (sem LLM, sem tokens, ~10 s) | `pytest` |
+| Criar o padrão do bairro (PCA + K-Means, grava na silver) | rodar `EDA/EDA_bairros.ipynb` |
+| Treinar e comparar (silver → gold, ~3 min na CPU) | `python src/treinar.py` |
+| Rodar os testes (sem LLM, sem tokens) | `pytest` |
 | Lint | `ruff check .` |
 | Abrir o app | `streamlit run src/app.py` |
 
 As três camadas de dados estão versionadas, então o app funciona logo depois do
-`pip install`, sem rodar o notebook nem o treino. Só a página **Assistente** precisa da chave
-do Groq; o **Simulador de preço** e **Modelo e EDA** rodam só com o modelo de ML.
+`pip install`, sem rodar os notebooks nem o treino. Só a página **Assistente** precisa da
+chave do Groq; o **Simulador de preço** e **Modelo e EDA** rodam só com o modelo de ML.
 
 ### Deploy gratuito (Streamlit Community Cloud)
 
 O repositório é público, mas a chave **nunca** vai para ele: `.env` e
 `.streamlit/secrets.toml` estão no `.gitignore`, e no deploy a chave fica no cofre de
-segredos da plataforma. O `src/app.py` lê de `st.secrets` quando não há `.env`.
+segredos da plataforma. O `src/app.py` lê de `st.secrets` quando não há `.env`, e relê a cada
+execução: trocar a chave nos Secrets vale sem reiniciar o app.
 
 1. Em [share.streamlit.io](https://share.streamlit.io), entre com o GitHub e clique em
    **Create app → Deploy a public app from GitHub**.
@@ -99,31 +106,32 @@ segredos da plataforma. O `src/app.py` lê de `st.secrets` quando não há `.env
 4. **Deploy**. Cada `git push` no `main` atualiza o app.
 
 Use uma chave só para o app publicado: os visitantes consomem a cota gratuita do Groq, e o
-app avisa "tente de novo em X s" quando o limite por minuto estoura. O deploy foi simulado
-antes numa cópia limpa (venv novo só com o `requirements.txt`, sem `.env`, chave pelo
-`secrets.toml`): chat, simulador e página do modelo abriram sem erro.
+app avisa "tente de novo em X s" quando o limite por minuto estoura.
 
 ## Estrutura do repositório
 
 ```
 ├── data/
 │   ├── 0_bronze/casas.csv            train.csv do Kaggle, sem alteração
-│   ├── 1_silver/casas.csv            dados limpos (1.458 vendas)
-│   └── 2_gold/                       modelo.joblib + relatórios (seleção, comparação, SHAP, teste)
+│   ├── 1_silver/casas.csv            dados limpos (1.458 vendas) + banheiros, andares e padrão do bairro
+│   ├── 1_silver/classes_bairro.csv   perfil, PC1 e padrão de cada um dos 25 bairros
+│   └── 2_gold/                       modelo.joblib + relatórios (comparação, ablação, SHAP, teste)
 ├── docs/                             vídeo de demonstração e capa
 ├── EDA/
 │   ├── EDA_casas.ipynb               análise exploratória + bronze → silver
+│   ├── EDA_bairros.ipynb             padrão do bairro: perfil, PCA, cotovelo, silhueta, K-Means
 │   ├── util_etl/                     LimparCasas (limpeza encadeável e registrada)
 │   └── README.md                     cada decisão de limpeza, com contagem de linhas
 ├── src/
-│   ├── app.py                        roteador do Streamlit (estilo glass, .env)
+│   ├── app.py                        roteador do Streamlit (estilo glass, .env / Secrets)
 │   ├── paginas/                      assistente.py · simulador.py · modelo.py
 │   ├── agente.py                     loop de tool calling (Groq)
 │   ├── prompt.md                     prompt do sistema do agente
-│   ├── config.yaml / config.py       LLM, treino e explicação (validados)
-│   ├── treinar.py                    silver → gold: seleção das 5, comparação, teste
+│   ├── config.yaml / config.py       LLM, as 7 entradas, treino e explicação (validados)
+│   ├── treinar.py                    silver → gold: comparação, ablação, teste
 │   ├── ml/
 │   │   ├── features.py               engenharia de features (treino e previsão)
+│   │   ├── bairros.py                perfil dos bairros + PCA + K-Means (notebook e app)
 │   │   ├── modelos.py                8 candidatos + Blend
 │   │   ├── explicar.py               SHAP por feature original (árvore, linear, blend)
 │   │   └── preditor.py               preço + faixa + SHAP em dólares de uma casa
@@ -131,113 +139,141 @@ antes numa cópia limpa (venv novo só com o `requirements.txt`, sem `.env`, cha
 │   │   ├── prever_preco/             modelo de ML + SHAP (schema gerado da gold)
 │   │   ├── comparar_cenarios/        "e se...?": diferença e variações calculadas no código
 │   │   ├── consultar_dados/          SQL somente leitura sobre as vendas reais (DuckDB)
-│   │   └── explicar_modelo/          seleção, comparação, métricas, importância global
-│   ├── graficos.py                   gráficos Plotly (cascata SHAP, comparação...)
+│   │   └── explicar_modelo/          comparação, ablação, padrão do bairro, métricas, SHAP global
+│   ├── graficos.py                   gráficos Plotly (cascata SHAP, PCA, clusters, comparação...)
 │   ├── componentes.py                cartão de preço, explicação SHAP
 │   └── assets/estilo.css             visual glass, paleta do Kaggle
-└── tests/                            loop do agente (Groq falso), preditor, features, limpeza, páginas
+└── tests/                            agente (Groq falso), preditor, bairros, features, limpeza, páginas
 ```
 
 ---
 
 ## 1. Dados e EDA
 
-[House Prices - Advanced Regression Techniques](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques):
-1.460 vendas em Ames, Iowa (2006-2010), 79 características, preço em US$. Análise completa em
-[`EDA/EDA_casas.ipynb`](EDA/EDA_casas.ipynb) e cada decisão de limpeza em
-[`EDA/README.md`](EDA/README.md). O que orientou o modelo:
+[House Prices - Advanced Regression Techniques](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques/data)
+(Kaggle, download gratuito do `train.csv`; o projeto baixa a mesma tabela do espelho no
+OpenML, id 42165, que não exige login): 1.460 vendas em Ames, Iowa (2006-2010), 79
+características, preço em US$. Análise completa em [`EDA/EDA_casas.ipynb`](EDA/EDA_casas.ipynb)
+e cada decisão de limpeza em [`EDA/README.md`](EDA/README.md). O que orientou o modelo:
 
 | Achado | Consequência |
 | --- | --- |
 | `SalePrice` é assimétrico à direita (assimetria 1,88 → 0,12 com `log1p`) | o modelo aprende `log1p(preço)`, que também é a métrica do Kaggle (RMSLE) |
 | Em 15 colunas, NA quer dizer "sem piscina / sem garagem / sem porão" | NA vira a categoria `"None"` (ou `0` nas áreas), não é imputado como desconhecido |
 | 2 casas enormes (> 4.000 pés²) vendidas parcialmente a preço de fazenda | removidas, como recomenda o autor da base; nada mais sai |
-| `OverallQual` (r = 0,82 com o log do preço) e área útil dominam | qualidade e área são as primeiras a entrar na seleção |
-| Multicolinearidade forte entre as principais características | seleção **forward**, que não deixa entrar duas que repetem a mesma informação |
+| A base traz banheiros e lavabos separados por andar, e não o número de andares | a limpeza cria **Banheiros** (lavabo = 0,5) e **Andares** (2 se há 2º andar) |
+| Área útil (r = 0,73), vagas (0,68) e banheiros (0,68) sobem o preço quase em linha reta | entram como estão; quartos (r = 0,21) pesam pouco sozinhos, porque repetem a área |
+| Estado de conservação tem r ≈ 0, mas não é inútil: casas novas recebem a nota 5 ("média") e casas antigas bem cuidadas 6-9; abaixo de 5 o preço despenca | relação não linear: as árvores do modelo aprendem, uma correlação não mostra |
+| O bairro pesa muito no preço, mas são 25 nomes que o usuário não conhece | vira o **padrão do bairro**, com PCA + K-Means (seção 2) |
 
-## 2. As 5 características e o melhor modelo
+## 2. O padrão do bairro: PCA + K-Means
 
-O `src/treinar.py` separa **20% das casas (292) antes de qualquer decisão**. Tudo abaixo usa só
-os outros 80% (1.166), com os mesmos 5 folds de validação cruzada. A métrica é o RMSE do log
-do preço (RMSLE do Kaggle).
+Notebook: [`EDA/EDA_bairros.ipynb`](EDA/EDA_bairros.ipynb). Código: [`src/ml/bairros.py`](src/ml/bairros.py)
+(o mesmo da aba interativa do app).
 
-### Passo 1: ranking pelo SHAP
+1. **Perfil.** Cada bairro vira 11 variáveis, calculadas **só com as casas de treino** (a
+   mesma divisão do treino, para o preço das casas de teste não vazar para a feature): preço
+   mediano, preço por pé², qualidade, ano de construção, área útil, terreno, vagas,
+   banheiros, conservação, nota da cozinha e do acabamento externo.
+2. **PCA.** As variáveis se repetem (bairro caro também tem casas melhores e mais novas), então
+   o perfil padronizado passa por um PCA. A **PC1 explica 70% da variância** e tem correlação
+   de **0,956** com o preço mediano: é um índice de padrão do bairro.
+3. **K-Means** com 4 grupos sobre [PC1, preço mediano], os dois padronizados. O cotovelo fica
+   entre 3 e 4 grupos; a silhueta é maior com 3 (0,61) e ainda razoável com 4 (0,49). A
+   escolha de 4 separa o "Médio" do "Alto padrão", que com 3 grupos ficariam juntos (de
+   US$ 156 mil a US$ 224 mil de mediana), e é a escala que as pessoas usam sem pensar.
 
-Primeiro, 8 modelos + blends são comparados com **todas as 85 features**. O vencedor,
-Blend(XGBoost + Lasso) com RMSLE de 0,1086 na CV, é usado para ranquear as características
-da casa pelo |SHAP| médio. Features criadas (ex.: área total) dividem a importância entre as
-colunas de que dependem. Dados da venda (tipo, condição, data) ficam de fora, porque não são
-características da casa.
-
-Candidatas, da mais para a menos importante: área útil, qualidade geral, área do porão,
-estado de conservação, ano de construção, área do terreno, área acabada do porão e bairro.
-
-### Passo 2: seleção forward das 5
-
-A cada passo entra a candidata que **mais reduz o erro junto com as já escolhidas**:
-
-| Passo | Característica adicionada | RMSLE na CV |
+| Padrão | Bairros | Preço mediano (treino) |
 | --- | --- | --- |
-| 1 | Qualidade geral (1-10) | 0,2307 |
-| 2 | Área útil acima do solo (pés²) | 0,1927 |
-| 3 | Bairro | 0,1648 |
-| 4 | Área acabada do porão (pés²) | 0,1534 |
-| 5 | Estado de conservação (1-10) | 0,1456 |
+| Popular | Bluestem, Briardale, Brookside, Edwards, Iowa DOT and Rail Road, Meadow Village, Old Town, Sawyer, South & West of Iowa State University | US$ 120.500 |
+| Médio | Crawford, Mitchell, North Ames, Northpark Villa, Northwest Ames | US$ 156.000 |
+| Alto padrão | Bloomington Heights, Clear Creek, College Creek, Gilbert, Sawyer West, Somerset, Timberland, Veenker | US$ 200.875 |
+| Luxo | Northridge, Northridge Heights, Stone Brook | US$ 290.000 |
 
-O bairro era só a 8ª no ranking SHAP, mas entrou em 3º: ele traz uma informação (localização)
-que nenhuma outra candidata tinha. A área do porão era a 3ª no ranking e ficou de fora, porque
-repete o que a área útil e a área acabada do porão já dizem. É por isso que vale a seleção
-forward em vez de simplesmente pegar o top 5 do SHAP. Com qualidade + área útil, o modelo
-também ganha a feature criada qualidade × área útil.
+**O PCA ajudou?** Comparação nas casas de treino (XGBoost com as outras 6 características +
+o bairro, 5 folds):
 
-### Passo 3: o melhor modelo para as 5 características
+| Agrupamento | Opções para o usuário | R² da classe | RMSLE do modelo (CV) |
+| --- | --- | --- | --- |
+| sem bairro | 0 | 0,000 | 0,1701 |
+| K-Means em preço e preço/pé² (sem PCA) | 4 | 0,461 | 0,1494 |
+| **K-Means em PC1 + preço (escolhido)** | **4** | **0,513** | **0,1489** |
+| nome do bairro | 25 | 0,573 | 0,1445 |
 
-Com as 5 escolhidas, os 8 modelos + blends são comparados de novo:
+Com o PCA, as 4 classes explicam mais do preço do que agrupando só pelas variáveis de preço,
+e ficam perto dos 25 nomes, com uma pergunta que qualquer pessoa responde. Nas casas de teste
+(fora do agrupamento), o preço mediano também sobe classe a classe: US$ 120.000, US$ 154.650,
+US$ 193.879 e US$ 312.500.
+
+## 3. As 7 características e o melhor modelo
+
+As entradas são fixas no `config.yaml` (`treino.entradas`): o que um comprador olha primeiro
+e sabe responder. O `src/treinar.py` separa **20% das casas (292) antes de qualquer decisão**.
+Tudo abaixo usa só os outros 80% (1.166), com os mesmos 5 folds de validação cruzada. A
+métrica é o RMSE do log do preço (RMSLE do Kaggle).
+
+### Passo 1: o melhor modelo para as 7 características
 
 | Modelo | Tipo | RMSLE na CV | ± desvio |
 | --- | --- | --- | --- |
-| **Blend (Ridge + XGBoost)** | **blend** | **0,1449** | 0,0050 |
-| Ridge (alpha 1) | linear | 0,1483 | 0,0067 |
-| ElasticNet | linear | 0,1484 | 0,0066 |
-| Lasso | linear | 0,1484 | 0,0064 |
-| XGBoost | árvore | 0,1518 | 0,0037 |
-| GradientBoosting | árvore | 0,1531 | 0,0042 |
-| CatBoost | árvore | 0,1551 | 0,0071 |
-| LightGBM | árvore | 0,1553 | 0,0032 |
-| RandomForest | árvore | 0,1591 | 0,0031 |
+| **Blend (XGBoost + CatBoost)** | **blend** | **0,1478** | 0,0123 |
+| Blend (GradientBoosting + XGBoost + CatBoost) | blend | 0,1480 | 0,0124 |
+| Blend (GradientBoosting + Ridge) | blend | 0,1483 | 0,0113 |
+| GradientBoosting | árvore | 0,1500 | 0,0127 |
+| XGBoost | árvore | 0,1500 | 0,0123 |
+| CatBoost | árvore | 0,1501 | 0,0123 |
+| LightGBM | árvore | 0,1516 | 0,0129 |
+| RandomForest | árvore | 0,1566 | 0,0168 |
+| Ridge / Lasso / ElasticNet | linear | 0,1595 | 0,0096 |
 
-**Por que o blend linear + árvore vence:** o Ridge extrapola o tamanho de forma linear (uma
-árvore não prevê acima do maior preço que viu), e o XGBoost captura limiares e interações
-(qualidade × área, bairro). Os erros dos dois são pouco correlacionados, e a média cancela
-parte dos dois. Blends só de lineares não ganham nada (0,1483), porque os lineares erram igual.
+**Por que as árvores vencem agora:** o estado de conservação e o padrão do bairro têm efeitos
+não lineares e interagem com a área (o mesmo pé² vale mais num bairro de luxo). Os lineares
+não capturam isso. A média de dois boostings diferentes reduz um pouco a variância de cada um.
+
+### Passo 2: ablação, o que cada característica acrescenta
+
+O erro de CV do modelo final **sem** cada característica (as outras ficam):
+
+| Sem... | RMSLE na CV | Aumento do erro |
+| --- | --- | --- |
+| Área útil | 0,1900 | +0,0422 |
+| Padrão do bairro | 0,1675 | +0,0197 |
+| Estado de conservação | 0,1605 | +0,0127 |
+| Banheiros | 0,1598 | +0,0120 |
+| Andares | 0,1574 | +0,0096 |
+| Vagas na garagem | 0,1560 | +0,0082 |
+| Quartos | 0,1538 | +0,0059 |
+
+Todas ajudam. O padrão do bairro é a segunda que mais faz falta, depois da área. Os quartos
+acrescentam menos, porque boa parte da informação já está na área útil.
 
 ### Erro final nas 292 casas de teste (nunca vistas em nenhuma escolha)
 
-| Métrica | 5 características | Referência: todas as 85 features |
+| Métrica | 7 características | Referência: todas as 87 features |
 | --- | --- | --- |
-| RMSLE (métrica do Kaggle) | **0,1376** | 0,1081 |
-| RMSE | US$ 23.988 | US$ 17.662 |
-| MAE | US$ 17.309 | US$ 12.618 |
-| MAPE | 10,3% | 7,7% |
-| R² | **0,896** | 0,944 |
+| RMSLE (métrica do Kaggle) | **0,1562** | 0,1071 |
+| RMSE | US$ 28.179 | US$ 17.612 |
+| MAE | US$ 19.686 | US$ 12.621 |
+| MAPE | 11,6% | 7,6% |
+| R² | **0,856** | 0,944 |
 
-**A troca:** com 5 características o modelo explica ~90% da variação dos preços e erra em
-média ~10%. Usar as 85 features baixaria o erro para ~7,7%, mas o agente teria que pedir dezenas
-de informações ao usuário. Para um agente de exemplo, 5 perguntas simples valem mais do que
-2,6 pontos de MAPE. Depois do teste, o modelo é retreinado com as 1.458 casas e salvo em
+**A troca:** com 7 perguntas simples o modelo explica ~86% da variação dos preços e erra em
+média ~12%. Com as 87 features (referência: Blend XGBoost + Lasso) o erro cai para ~7,6%, mas
+o agente teria que pedir dezenas de informações técnicas, como a qualidade do acabamento ou a
+área acabada do porão. Depois do teste, o modelo é retreinado com as 1.458 casas e salvo em
 `data/2_gold/modelo.joblib`. A "faixa provável" mostrada ao usuário vem dos quantis de 10% e
 90% dos erros no teste.
 
-## 3. Explicando um preço com SHAP
+## 4. Explicando um preço com SHAP
 
 Para uma casa, o SHAP divide a previsão em **base + uma contribuição por feature**
 (`src/ml/explicar.py`):
 
-- `TreeExplainer` para o XGBoost (exato para árvores), `LinearExplainer` para o Ridge
-  (coeficiente × distância da casa média) e soma ponderada para o blend: os valores SHAP de uma
-  média ponderada são a média ponderada dos SHAP dos membros;
-- as colunas do one-hot (ex.: 25 colunas de bairro) são somadas de volta numa só, então o
-  usuário lê "Bairro", e não `Neighborhood_NridgHt`.
+- `TreeExplainer` para as árvores (exato), `LinearExplainer` para os lineares (coeficiente ×
+  distância da casa média) e soma ponderada para o blend: os valores SHAP de uma média
+  ponderada são a média ponderada dos SHAP dos membros;
+- colunas de one-hot são somadas de volta numa só, então o usuário lê o nome da
+  característica, e não uma coluna técnica.
 
 **Do log para dólares** (`src/ml/preditor.py`). O modelo trabalha no log do preço, então cada
 valor SHAP é um efeito em log. Cada contribuição aparece de dois jeitos exatos:
@@ -248,12 +284,12 @@ valor SHAP é um efeito em log. Cada contribuição aparece de dois jeitos exato
   O XGBoost calcula em float32, então o fechamento é de ~1e-5 do log do preço: centavos, no
   máximo cerca de um dólar.
 
-**Campos que o usuário não informa.** Se o usuário disser só a qualidade e a área, os outros
-campos recebem o valor típico das **25 vendas reais mais parecidas** (distância em
+**Campos que o usuário não informa.** Se o usuário disser só a área e o padrão do bairro, os
+outros campos recebem o valor típico das **25 vendas reais mais parecidas** (distância em
 desvios-padrão sobre o que foi informado), e não a mediana geral, que descreveria casas
 incoerentes. A resposta lista tudo o que foi assumido.
 
-## 4. O agente de IA
+## 5. O agente de IA
 
 Mesma arquitetura de um agente de tool calling de produção (`src/agente.py`): o LLM escolhe
 uma ferramenta, a ferramenta roda em Python, o resultado volta para o LLM, até ele responder.
@@ -262,120 +298,123 @@ uma ferramenta, a ferramenta roda em Python, o resultado volta para o LLM, até 
 | --- | --- | --- |
 | `prever_preco` | modelo de ML + SHAP: preço, faixa provável, base, contribuições em US$ e % | o preço sempre vem do modelo, nunca do LLM |
 | `comparar_cenarios` | "e se...?": os dois preços, a diferença e a variação de cada contribuição SHAP, já calculadas | a conta também vem do código, nunca do LLM |
-| `consultar_dados` | um `SELECT` somente leitura (DuckDB) sobre as 1.458 vendas reais | comparáveis e fatos ("mediana de preço em Old Town?") |
-| `explicar_modelo` | seleção forward, vencedor da comparação, erro no teste, SHAP global | "por que só essas 5 características?" |
+| `consultar_dados` | um `SELECT` somente leitura (DuckDB) sobre as 1.458 vendas reais | comparáveis e fatos ("preço mediano em cada padrão de bairro?") |
+| `explicar_modelo` | vencedor da comparação, ablação, como o padrão do bairro foi criado, erro no teste, SHAP global | "como você classificou os bairros?" |
 
 Decisões de projeto:
 
-- **O schema da tool é gerado da camada gold** (`data/2_gold/esquema_entradas.json`): 5
-  parâmetros opcionais com tipo, faixa, valor típico e o significado de cada código
-  (`NridgHt = Northridge Heights`). Retreinar com outras características atualiza a tool sozinho.
+- **O schema da tool é gerado da camada gold** (`data/2_gold/esquema_entradas.json`): 7
+  parâmetros opcionais com tipo, faixa e valor típico. O padrão do bairro lista os bairros de
+  cada opção, então o usuário pode dizer "Northridge Heights" e o agente usa "Luxo".
+  Retreinar com outras características atualiza a tool sozinho.
+- **O prompt traduz a linguagem do comprador:** m² → pés² (× 10,764), "2 banheiros e 1
+  lavabo" → 2,5, "sobrado" → 2 andares, "ótimo estado" → 8-9, "bairro nobre" → Luxo.
 - **Erros voltam para o LLM como texto** (campo desconhecido, categoria inválida com a lista das
   válidas, SQL errado), para ele corrigir a chamada em vez de quebrar o app. Se o Groq recusar
   os argumentos (`tool_use_failed`), a chamada é repetida uma vez com o motivo.
 - **Somente leitura por construção:** só `SELECT`, um comando por vez, DuckDB sem acesso a
   arquivos e tabela como view sobre um DataFrame.
-- **Prompt enxuto:** a tabela do SQL expõe só as 5 características, o preço e as datas (9
-  colunas). Com as 81, cada chamada gastava ~4.800 tokens e estourava o limite gratuito do Groq
-  (8.000 tokens por minuto).
+- **Prompt enxuto:** a tabela do SQL expõe só as 7 características, o bairro, o preço e as
+  datas. Com as 84 colunas, cada chamada estouraria o limite gratuito do Groq (8.000 tokens
+  por minuto).
 - **Limitado:** no máximo 5 chamadas de ferramenta por pergunta; quando acabam, o modelo é
   obrigado a responder com o que tem (`tool_choice="none"`).
-- **Comparações calculadas no código:** ao comparar dois cenários de cabeça, o LLM confundia
-  o efeito de uma característica (em relação à casa típica) com a diferença entre os
-  cenários, e dizia que contribuições diferentes "ficaram iguais". A `comparar_cenarios`
-  devolve a diferença e as variações prontas (somam exatamente a diferença) e mantém fixo
-  tudo o que não mudou, inclusive os valores assumidos; o LLM só narra.
-- **O prompt** ([`src/prompt.md`](src/prompt.md)) fixa como explicar um preço: preço e faixa
-  primeiro, depois a casa típica (base), depois as contribuições na ordem da ferramenta, e o
-  aviso de que o SHAP explica o modelo, não causalidade.
+- **Comparações calculadas no código:** a `comparar_cenarios` devolve a diferença e as
+  variações prontas (somam exatamente a diferença) e mantém fixo tudo o que não mudou,
+  inclusive os valores assumidos; o LLM só narra.
 
 Exemplo (execução real, `openai/gpt-oss-120b` no Groq):
 
-> **Quanto vale uma casa de qualidade 8, com 2.000 pés² de área útil, em Northridge Heights?**
+> **Um sobrado de 2 andares com 180 m², 4 quartos, 2 banheiros e 1 lavabo, 2 vagas, em ótimo estado, em Northridge Heights. Quanto vale?**
 >
-> *Ferramenta:* `prever_preco(GrLivArea=2000, Neighborhood=NridgHt, OverallQual=8)`
+> *Ferramenta:* `prever_preco(BedroomAbvGr=4, GarageCars=2, GrLivArea=1938, NeighborhoodClass=Luxo, OverallCond=8, Stories=2, TotalBath=2.5)`
 >
-> Estimo **US$ 306.391** (provavelmente entre **US$ 264.655** e **US$ 361.523**).
+> Estimo **US$ 251.808** (provavelmente entre **US$ 213.982** e **US$ 305.308**).
 >
-> Uma casa típica em Ames vale **US$ 164.170**; a partir daí:
+> Uma casa típica em Ames vale **US$ 166.771**; a partir daí:
 >
-> - Qualidade geral 8/10: **+US$ 53.119** (+26,2%)
-> - Área útil acima do solo 2.000 pés²: **+US$ 43.202** (+20,9%)
-> - Bairro NridgHt (Northridge Heights): **+US$ 38.100** (+18,2%)
-> - Área acabada do porão 866 pés² (valor assumido): **+US$ 13.628** (+6,2%)
-> - Estado de conservação 5 (valor assumido): **−US$ 3.885** (−1,7%)
-> - Interação qualidade × área útil (16.000): **−US$ 1.944** (−0,8%)
+> - Padrão do bairro (Luxo): **+US$ 40.708** (+21,8%)
+> - Área útil (1.938 pés²): **+US$ 40.395** (+21,6%)
+> - Estado de conservação (8/10): **+US$ 17.028** (+8,6%)
+> - Quartos (4): **−US$ 10.289** (−4,9%)
+> - Andares (2): **−US$ 8.416** (−4,0%)
+> - Banheiros (2,5): **+US$ 5.012** (+2,5%)
+> - Vagas na garagem (2): **+US$ 599** (+0,3%)
 >
-> O preço base mais essas contribuições somam o valor previsto. Os dois maiores impulsionadores
-> foram a alta qualidade geral (8) e a grande área útil (2.000 pés²). Os valores de **área
-> acabada do porão** e **estado de conservação** foram assumidos a partir das 25 casas mais
-> parecidas; se você souber esses números, informe-os para uma estimativa mais precisa.
+> O preço base mais essas contribuições somam o valor previsto. Os maiores impulsionadores são
+> o padrão de bairro "Luxo" e a grande área útil.
 
-> **E se a qualidade fosse 5?**
+> **E se o bairro fosse popular?**
 >
-> *Ferramenta:* `comparar_cenarios(antes={OverallQual=8, GrLivArea=2000, Neighborhood=NridgHt}, mudancas={OverallQual=5})`
+> *Ferramenta:* `comparar_cenarios(antes={... NeighborhoodClass=Luxo ...}, mudancas={NeighborhoodClass=Popular})`
 >
-> Com qualidade 5, o preço cai **US$ 97.758** (−31,9%): de US$ 306.391 para US$ 208.633.
+> Num bairro popular, o preço cai **US$ 65.842** (−26,1%): de **US$ 251.808** para **US$ 185.967**.
 >
-> - Qualidade geral: de +US$ 53.119 para −US$ 24.235 (**−US$ 77.354**)
-> - Bairro (Northridge Heights): de +US$ 38.100 para +US$ 30.120 (**−US$ 7.980**)
-> - Área útil acima do solo (2.000 pés²): de +US$ 43.202 para +US$ 35.811 (**−US$ 7.391**)
-> - Qualidade × área útil: de −US$ 1.944 para −US$ 5.803 (**−US$ 3.858**)
-> - Área acabada do porão (866 pés², assumida): de +US$ 13.628 para +US$ 12.349 (**−US$ 1.278**)
-> - Estado de conservação (5, assumido): de −US$ 3.885 para −US$ 3.782 (**+US$ 104**)
+> - Padrão do bairro: de +US$ 40.708 para −US$ 26.912 (**−US$ 67.620**)
+> - Área útil: de +US$ 40.395 para +US$ 34.767 (**−US$ 5.628**)
+> - Quartos: de −US$ 10.289 para −US$ 6.219 (**+US$ 4.070**)
+> - ...
 >
-> Essas variações somam a diferença de preço. A maior queda vem da qualidade geral; e como o
-> modelo tem interações, a área útil e o bairro também passam a pesar menos.
+> Essas variações somam a diferença de preço. Como o modelo inclui interações (padrão do
+> bairro × área útil), mudar o padrão do bairro altera também o peso das demais características.
 
-## 5. O app
+Repare que 4 quartos *tiram* valor: com a área fixa, mais quartos significam cômodos menores.
+É o que o modelo aprendeu dos dados, e o SHAP deixa isso visível.
+
+## 6. O app
 
 `streamlit run src/app.py`: tema escuro "glass" (vidro fosco) com a paleta do Kaggle
 (`src/assets/estilo.css`, `.streamlit/config.toml`).
 
 | Página | O que mostra | Precisa da chave do Groq |
 | --- | --- | --- |
-| **Assistente** | chat; quando o agente precifica uma casa, a **cascata SHAP aparece na própria mensagem**, logo abaixo da explicação; ao comparar cenários, as cascatas de antes e depois ficam lado a lado. O painel "Ferramentas usadas" traz a tabela de contribuições, as variações, as entradas (informadas x assumidas) e o SQL | sim |
-| **Simulador de preço** | as 5 características (com a conversão para m²); o cartão de preço e a cascata SHAP mudam a cada alteração | não |
-| **Modelo e EDA** | indicadores, distribuição de preços, preço por bairro, ranking SHAP das candidatas, curva da seleção forward, comparação de modelos, previsto x real no teste | não |
+| **Assistente** | chat; quando o agente precifica uma casa, a **cascata SHAP aparece na própria mensagem**; ao comparar cenários, as cascatas de antes e depois ficam lado a lado. O painel "Ferramentas usadas" traz a tabela de contribuições, as variações, as entradas (informadas x assumidas) e o SQL | sim |
+| **Simulador de preço** | as 7 características (com a conversão para m² e os bairros de cada padrão); o cartão de preço e a cascata SHAP mudam a cada alteração | não |
+| **Modelo e EDA** | indicadores, distribuição de preços, preço por bairro, ablação, SHAP global, **PCA + K-Means interativo dos bairros**, comparação de modelos, previsto x real no teste | não |
+
+**PCA + K-Means interativo** (aba "Padrão do bairro"): escolha as variáveis do perfil que
+entram no PCA, onde o K-Means agrupa (PC1 + preço, PC1 + PC2 ou só preço) e o número de grupos
+k. Na hora, o app recalcula a variância explicada, os pesos da PC1, os clusters, a silhueta e
+o R² da classe, comparando com a configuração usada pelo modelo.
 
 Uma regra de cor em todos os gráficos: no SHAP, **azul aumenta o preço e vermelho diminui**;
-gráficos de uma série usam o azul do Kaggle, e quando há destaque (modelo vencedor,
-características escolhidas) só ele fica azul. Todo gráfico tem tooltip e uma tabela ao lado.
+gráficos de uma série usam o azul do Kaggle; os grupos de bairro são uma escala ordenada de
+azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem tooltip.
 
-## 6. Testes
+## 7. Testes
 
-`pytest` roda **60 testes em ~10 segundos**, sem rede e sem tokens:
+`pytest` roda **78 testes**, sem rede e sem tokens:
 
 - **Loop do agente** com um Groq falso que segue um roteiro: o resultado da tool volta para o
   LLM, campos inválidos são corrigidos, `DROP TABLE` é bloqueado e os dados ficam intactos, o
   limite de passos força a resposta final, `tool_use_failed` é repetido uma vez.
-- **Preditor** com o modelo treinado de verdade: exatamente 5 características da casa, os
-  dólares do SHAP somam o preço, as porcentagens multiplicam até ele, mais qualidade e área
-  aumentam o preço, campos faltantes vêm de casas parecidas, categorias inválidas listam as
-  opções.
-- **Tools** (cada teste fica na pasta da sua tool): schema gerado da gold, SQL somente leitura,
-  relatório do modelo, comparação de cenários (variações somam a diferença, campos que não
-  mudam ficam fixos, inclusive os assumidos).
-- **Features e limpeza**: features criadas, ordem das notas, `"None"` mantido como categoria,
-  remoção dos outliers, bronze nunca alterada.
-- **Páginas do Streamlit**, sem navegador (`AppTest`): o simulador mostra 5 campos e recalcula
-  ao mudar, a página do modelo abre todas as abas, o chat mostra uma cascata SHAP por cenário
-  na própria mensagem, o assistente pede a chave quando ela falta.
+- **Preditor** com o modelo treinado de verdade: as 7 características do comprador, os dólares
+  do SHAP somam o preço, as porcentagens multiplicam até ele, mais área e bairro melhor
+  aumentam o preço (cada padrão de bairro vale mais que o anterior), campos faltantes vêm de
+  casas parecidas, categorias inválidas listam as opções.
+- **Padrão do bairro**: perfil com as 11 variáveis, classes na ordem do preço, PC1 crescendo
+  com o preço, outros k e espaços do K-Means, R² da classe, bairro desconhecido.
+- **Tools** (cada teste fica na pasta da sua tool): schema gerado da gold (com os bairros de
+  cada padrão), SQL somente leitura, relatório do modelo, comparação de cenários.
+- **Features e limpeza**: banheiros e andares criados, features criadas, ordem das notas,
+  `"None"` mantido como categoria, remoção dos outliers, bronze nunca alterada.
+- **Páginas do Streamlit**, sem navegador (`AppTest`): o simulador mostra 7 campos e recalcula
+  ao mudar, o PCA + K-Means interativo recalcula ao mudar k, espaço e variáveis (e só usa os nomes Popular…Luxo na configuração do modelo), o chat mostra
+  uma cascata SHAP por cenário na própria mensagem, a chave vem dos Secrets no deploy.
 
-## 7. Limitações e próximos passos
+## 8. Limitações e próximos passos
 
 - **Só Ames, Iowa, 2006-2010.** O modelo não sabe nada de outras cidades (nem do Brasil) ou do
   mercado de hoje; o agente avisa. Os preços são em dólares da época.
-- **5 características custam precisão:** MAPE de 10,3% contra 7,7% com todas as features. É
-  uma escolha consciente para um agente de exemplo; `n_entradas` no `config.yaml` muda isso.
-- **SHAP não é causalidade.** "Qualidade geral +US$ 53 mil" é o que o modelo aprendeu dos
-  dados, não o retorno garantido de uma reforma. O prompt faz o agente dizer isso quando
-  perguntam sobre investimento.
+- **7 perguntas simples custam precisão:** MAPE de 11,6% contra 7,6% com todas as features. A
+  maior perda é a qualidade do acabamento, que o comprador não sabe dar numa nota de 1 a 10.
+  É uma escolha consciente de experiência do usuário; `treino.entradas` no `config.yaml` muda isso.
+- **SHAP não é causalidade.** "Padrão do bairro +US$ 40 mil" é o que o modelo aprendeu dos
+  dados, não uma garantia. O prompt faz o agente dizer isso quando perguntam sobre investimento.
 - **Campos assumidos aumentam a incerteza**, e a faixa provável ainda não se alarga por isso.
   Próximo passo: alargar a faixa conforme o número de campos assumidos (ou regressão quantílica
   / predição conformal).
-- **Base pequena:** 1.458 vendas; o desvio da CV (~0,005) é próximo das diferenças entre os
-  lineares, então a ordem entre eles não é significativa. A vantagem do blend (0,1449 contra
-  0,1483) é maior que esse desvio.
+- **Base pequena:** 1.458 vendas e 25 bairros; o desvio da CV (~0,012) é maior que a diferença
+  entre os melhores modelos, então a ordem entre os blends do topo não é significativa.
 - Com mais tempo: Optuna para as árvores, um conjunto de perguntas de avaliação do agente
   (LLM como juiz) e uma API (FastAPI) para o modelo, chamada pelo agente e pelo app.
