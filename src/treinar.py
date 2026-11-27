@@ -1,17 +1,15 @@
-"""Pipeline de treino (silver -> gold): escolhe as 5 melhores características e o melhor modelo.
+"""Pipeline de treino (silver -> gold): o melhor modelo para as 6 características do comprador.
 
-Etapas, todas na parte de treino (a parte de teste só é usada na etapa 5):
+As entradas são o que um comprador olha primeiro e sabe responder: área útil, quartos,
+banheiros, vagas na garagem, estado de conservação e andares (``treino.entradas`` no
+``config.yaml``). Etapas, todas na parte de treino (a de teste só é usada na etapa 4):
 
-1. compara 8 modelos + blends com TODAS as features (mesmos K folds; RMSE do log = RMSLE);
-2. ranqueia as características da casa pelo |SHAP| médio desse melhor modelo (features
-   criadas dividem a importância entre as colunas de que dependem; dados da venda ficam fora);
-3. seleção forward entre as ``candidatas`` mais importantes: a cada passo entra a que mais
-   reduz o erro de CV junto com as já escolhidas, até ``n_entradas`` (evita pares redundantes,
-   como vagas e área da garagem);
-4. compara de novo os 8 modelos + blends, agora só com as características escolhidas, e
-   fica com o melhor para o produto final;
-5. mede o erro final uma única vez nas casas de teste, nunca vistas;
-6. retreina com todas as casas e salva o modelo e os relatórios em ``data/2_gold``.
+1. referência: compara 8 modelos + blends com TODAS as features (mesmos K folds; RMSE do
+   log = RMSLE), para saber quanto se perde pedindo só 6 informações;
+2. compara os 8 modelos + blends só com as 6 características e fica com o melhor;
+3. ablação: o erro de CV sem cada característica, para mostrar quanto cada uma acrescenta;
+4. mede o erro final uma única vez nas casas de teste, nunca vistas;
+5. retreina com todas as casas e salva o modelo e os relatórios em ``data/2_gold``.
 
 Rodar a partir da raiz do projeto:
     python src/treinar.py
@@ -36,13 +34,14 @@ from config import ARQUIVO_MODELO, ARQUIVO_SILVER, CONFIG, PASTA_GOLD
 from ml.explicar import ExplicadorShap
 from ml.features import (
     ALVO,
-    COLUNAS_DA_VENDA,
-    DEPENDENCIAS,
+    COLUNA_CLASSE_BAIRRO,
+    ESCALAS_ORDINAIS,
     ID,
     criar_features,
     features_das_entradas,
     ler_silver,
     rotulo,
+    significado,
 )
 from ml.modelos import CANDIDATOS, criar_modelo, criar_pipeline, tipo_de
 
@@ -51,6 +50,8 @@ warnings.filterwarnings("ignore", category=UserWarning)
 TREINO = CONFIG["treino"]
 SEMENTE = TREINO["semente"]
 LINHAS_FUNDO = 100  # casas guardadas com o modelo como base do SHAP linear
+ENTRADAS = TREINO["entradas"]
+BAIRRO = "Neighborhood"
 
 GRADES_LINEARES = {
     "Ridge": {"alpha": [1, 3, 5, 10, 15, 20, 30]},
@@ -154,37 +155,6 @@ def comparar_modelos(X: pd.DataFrame, y: pd.Series, folds: KFold) -> tuple[pd.Da
     return tabela.sort_values("cv_rmse").reset_index(drop=True), parametros
 
 
-def ranquear_caracteristicas(
-    nome_modelo: str, X: pd.DataFrame, y: pd.Series, parametros: dict
-) -> pd.Series:
-    """Ranqueia as colunas brutas da casa pelo |SHAP| médio do modelo com todas as features.
-
-    Uma feature criada (ex.: ``TotalSF``) divide sua importância igualmente entre as colunas
-    de que depende. Dados da venda (``COLUNAS_DA_VENDA``) não são características da casa.
-
-    Args:
-        nome_modelo: Melhor modelo com todas as features.
-        X: Features de treino (todas).
-        y: Alvo de treino.
-        parametros: Hiperparâmetros ajustados.
-
-    Returns:
-        Importância por coluna bruta, da maior para a menor.
-    """
-    modelo = criar_modelo(nome_modelo, X, parametros).fit(X, y)
-    fundo = X.sample(min(LINHAS_FUNDO, len(X)), random_state=SEMENTE)
-    _, valores = ExplicadorShap(modelo, fundo).explicar(X)
-    importancia = valores.abs().mean()
-
-    por_coluna: dict[str, float] = {}
-    for feature, valor in importancia.items():
-        dependencias = DEPENDENCIAS.get(feature, [feature])
-        for coluna in dependencias:
-            por_coluna[coluna] = por_coluna.get(coluna, 0.0) + valor / len(dependencias)
-    serie = pd.Series(por_coluna).drop(COLUNAS_DA_VENDA, errors="ignore")
-    return serie.sort_values(ascending=False)
-
-
 def _erro_cv(nome_modelo, X, y, folds, parametros, entradas) -> float:
     """Erro de CV do modelo usando só as features que as entradas permitem calcular.
 
@@ -205,42 +175,51 @@ def _erro_cv(nome_modelo, X, y, folds, parametros, entradas) -> float:
     return float(erros_por_fold(y, oof, folds).mean())
 
 
-def selecao_forward(
+def ablacao(
     nome_modelo: str,
     X: pd.DataFrame,
     y: pd.Series,
     folds: KFold,
     parametros: dict,
-    ranking: pd.Series,
-) -> tuple[pd.DataFrame, list[str]]:
-    """Escolhe ``n_entradas`` características, uma por vez, entre as mais importantes.
+    entradas: list[str],
+    erro_com_todas: float,
+) -> pd.DataFrame:
+    """Quanto o erro de CV sobe quando cada entrada sai (as outras ficam).
+
+    Mede o que cada característica acrescenta **além** das outras: uma que repete informação
+    de outra (ex.: quartos e área útil) acrescenta pouco, mesmo sendo importante sozinha.
 
     Args:
-        nome_modelo: Modelo usado para medir o erro.
+        nome_modelo: Melhor modelo com as entradas.
         X: Features de treino (todas).
         y: Alvo de treino.
         folds: Divisor da validação cruzada.
         parametros: Hiperparâmetros ajustados.
-        ranking: Saída de ``ranquear_caracteristicas``.
+        entradas: As características do comprador.
+        erro_com_todas: CV RMSLE do modelo com todas as entradas.
 
     Returns:
-        ``(curva com passo, característica adicionada e CV RMSLE; características escolhidas)``.
+        Uma linha por entrada (caracteristica, rotulo, cv_rmse_sem, aumento_do_erro), a que
+        mais faz falta primeiro.
     """
-    candidatas = ranking.index[: TREINO["candidatas"]].tolist()
-    escolhidas: list[str] = []
-    curva = []
-    for passo in range(1, TREINO["n_entradas"] + 1):
-        restantes = [c for c in candidatas if c not in escolhidas]
-        erros = Parallel(n_jobs=4)(
-            delayed(_erro_cv)(nome_modelo, X, y, folds, parametros, [*escolhidas, c])
-            for c in restantes
+    erros = Parallel(n_jobs=4)(
+        delayed(_erro_cv)(nome_modelo, X, y, folds, parametros, [e for e in entradas if e != c])
+        for c in entradas
+    )
+    tabela = pd.DataFrame(
+        {
+            "caracteristica": entradas,
+            "rotulo": [rotulo(c) for c in entradas],
+            "cv_rmse_sem": erros,
+            "aumento_do_erro": np.array(erros) - erro_com_todas,
+        }
+    ).sort_values("aumento_do_erro", ascending=False)
+    for linha in tabela.itertuples():
+        print(
+            f"  sem {linha.caracteristica:13s} CV RMSLE {linha.cv_rmse_sem:.4f} "
+            f"(+{linha.aumento_do_erro:.4f})"
         )
-        melhor = int(np.argmin(erros))
-        escolhidas.append(restantes[melhor])
-        curva.append([passo, restantes[melhor], rotulo(restantes[melhor]), erros[melhor]])
-        print(f"  passo {passo}: + {restantes[melhor]:12s} CV RMSLE {erros[melhor]:.4f}")
-    colunas = ["passo", "caracteristica", "rotulo", "cv_rmse"]
-    return pd.DataFrame(curva, columns=colunas), escolhidas
+    return tabela.reset_index(drop=True)
 
 
 def metricas_de_preco(y_log: pd.Series, previsto_log: np.ndarray) -> dict:
@@ -268,7 +247,7 @@ def esquema_das_entradas(silver: pd.DataFrame, entradas: list[str]) -> dict:
 
     Args:
         silver: Casas limpas.
-        entradas: Características escolhidas.
+        entradas: As características do comprador.
 
     Returns:
         ``{coluna: {"rotulo", "tipo", ...}}``, usado pelo schema da tool e pelo simulador.
@@ -287,12 +266,21 @@ def esquema_das_entradas(silver: pd.DataFrame, entradas: list[str]) -> dict:
             }
         else:
             contagem = valores.value_counts()
+            opcoes = contagem.index.tolist()
+            if coluna in ESCALAS_ORDINAIS:  # escala: da pior para a melhor, não por frequência
+                opcoes = sorted(opcoes, key=ESCALAS_ORDINAIS[coluna].get)
             esquema[coluna] = {
                 "rotulo": rotulo(coluna),
                 "tipo": "categoria",
-                "opcoes": contagem.index.tolist(),
+                "opcoes": opcoes,
                 "padrao": contagem.index[0],
             }
+            if coluna == COLUNA_CLASSE_BAIRRO:  # quais bairros formam cada padrão
+                esquema[coluna]["significados"] = {
+                    classe: "bairros "
+                    + ", ".join(sorted(significado(BAIRRO, b) for b in grupo[BAIRRO].unique()))
+                    for classe, grupo in silver.groupby(coluna)
+                }
     return esquema
 
 
@@ -320,6 +308,13 @@ def main() -> None:
     """Roda o treino completo e grava a camada gold."""
     inicio = time.perf_counter()
     silver = ler_silver(ARQUIVO_SILVER)
+    faltando = [c for c in ENTRADAS if c not in silver]
+    if faltando:
+        raise SystemExit(
+            f"A silver não tem {faltando}: rode EDA/EDA_casas.ipynb e depois EDA/EDA_bairros.ipynb."
+        )
+    entradas = list(ENTRADAS)
+    features = features_das_entradas(entradas)
     X_todas, y_todas = criar_features(silver), np.log1p(silver[ALVO])
     X_treino, X_teste, y_treino, y_teste = train_test_split(
         X_todas, y_todas, test_size=TREINO["tamanho_teste"], random_state=SEMENTE
@@ -329,24 +324,22 @@ def main() -> None:
         f"{len(X_treino)} casas para treino, {len(X_teste)} para teste, {X_todas.shape[1]} features"
     )
 
-    print("\n1. Comparando modelos com TODAS as features")
+    print("\n1. Referência: comparando modelos com TODAS as features")
     comparacao_todas, param_todas = comparar_modelos(X_treino, y_treino, folds)
     melhor_todas = comparacao_todas.loc[0, "modelo"]
     print(f"  -> melhor com todas: {melhor_todas}")
 
-    print("\n2-3. Ranking SHAP das características e seleção forward")
-    ranking = ranquear_caracteristicas(melhor_todas, X_treino, y_treino, param_todas)
-    print(f"  candidatas: {ranking.index[: TREINO['candidatas']].tolist()}")
-    curva, entradas = selecao_forward(melhor_todas, X_treino, y_treino, folds, param_todas, ranking)
-    features = features_das_entradas(entradas)
-    print(f"  -> {len(entradas)} características: {entradas} (features do modelo: {features})")
-
-    print(f"\n4. Comparando modelos só com as {len(entradas)} características")
+    print(f"\n2. Comparando modelos só com as {len(entradas)} características: {features}")
     comparacao, parametros = comparar_modelos(X_treino[features], y_treino, folds)
     melhor = comparacao.loc[0, "modelo"]
     print(f"  -> melhor modelo final: {melhor}")
 
-    print("\n5. Medindo nas casas de teste (nunca vistas)")
+    print("\n3. Ablação: o erro sem cada característica")
+    tabela_ablacao = ablacao(
+        melhor, X_treino, y_treino, folds, parametros, entradas, comparacao.loc[0, "cv_rmse"]
+    )
+
+    print("\n4. Medindo nas casas de teste (nunca vistas)")
     modelo_teste = criar_modelo(melhor, X_treino[features], parametros)
     previsto = modelo_teste.fit(X_treino[features], y_treino).predict(X_teste[features])
     metricas = metricas_de_preco(y_teste, previsto)
@@ -357,7 +350,7 @@ def main() -> None:
     print(f"  {len(entradas)} características: {metricas}")
     print(f"  todas as features:  {metricas_todas}")
 
-    print("\n6. Retreinando com todas as casas e salvando a camada gold")
+    print("\n5. Retreinando com todas as casas e salvando a camada gold")
     modelo = criar_modelo(melhor, X_todas[features], parametros).fit(X_todas[features], y_todas)
     fundo = X_todas[features].sample(LINHAS_FUNDO, random_state=SEMENTE)
     base, shap_todas = ExplicadorShap(modelo, fundo).explicar(X_todas[features])
@@ -384,10 +377,7 @@ def main() -> None:
 
     comparacao.round(5).to_csv(PASTA_GOLD / "comparacao_modelos.csv", index=False)
     comparacao_todas.round(5).to_csv(PASTA_GOLD / "comparacao_todas_features.csv", index=False)
-    curva.round(5).to_csv(PASTA_GOLD / "selecao_forward.csv", index=False)
-    ranking.round(5).rename("importancia").rename_axis("caracteristica").reset_index().assign(
-        rotulo=lambda d: d["caracteristica"].map(rotulo)
-    ).to_csv(PASTA_GOLD / "ranking_caracteristicas.csv", index=False)
+    tabela_ablacao.round(5).to_csv(PASTA_GOLD / "ablacao_entradas.csv", index=False)
     importancia = shap_todas.abs().mean().sort_values(ascending=False)
     pd.DataFrame(
         {

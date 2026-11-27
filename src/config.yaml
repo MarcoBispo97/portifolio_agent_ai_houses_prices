@@ -1,5 +1,5 @@
 # Configuração da Valora (o app aplica as mudanças na próxima pergunta).
-versao: 2.0.0
+versao: 3.0.0
 
 modelo:
   nome: openai/gpt-oss-120b  # modelo do Groq com tool calling
@@ -11,8 +11,14 @@ treino:                      # usado pelo src/treinar.py (silver -> gold); retre
   tamanho_teste: 0.2         # parte das casas separada antes de tudo para medir o erro final
   folds_cv: 5                # folds da validação cruzada usada para comparar modelos
   semente: 42                # mesma semente = mesma divisão e mesmos resultados
-  n_entradas: 5              # características da casa que o usuário informa (e o modelo usa)
-  candidatas: 8              # características mais importantes (SHAP) testadas na seleção forward
+  entradas:                  # o que o comprador informa (e o modelo usa), nesta ordem
+    - GrLivArea              # área útil (pés²)
+    - BedroomAbvGr           # quartos
+    - TotalBath              # banheiros (lavabo = 0,5)
+    - GarageCars             # vagas na garagem
+    - OverallCond            # estado de conservação (1-10)
+    - Stories                # andares
+    - NeighborhoodClass      # padrão do bairro: Popular, Médio, Alto padrão ou Luxo
 
 explicacao:
   top_contribuicoes: 8       # contribuições SHAP mostradas uma a uma; o resto vira "outras features"

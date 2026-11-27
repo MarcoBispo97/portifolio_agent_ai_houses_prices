@@ -42,8 +42,9 @@ def carregar_config(arquivo: Path = ARQUIVO_CONFIG) -> dict:
         erros.append("treino.tamanho_teste deve ficar entre 0 e 0,5")
     if treino["folds_cv"] < 2:
         erros.append("treino.folds_cv deve ser pelo menos 2")
-    if not 1 <= treino["n_entradas"] <= treino["candidatas"]:
-        erros.append("treino.n_entradas deve ficar entre 1 e treino.candidatas")
+    entradas = treino["entradas"]
+    if not entradas or len(set(entradas)) != len(entradas):
+        erros.append("treino.entradas deve ter pelo menos uma coluna, sem repetir")
     if explicacao["top_contribuicoes"] < 1:
         erros.append("explicacao.top_contribuicoes deve ser pelo menos 1")
     baixo, alto = explicacao["intervalo"]
