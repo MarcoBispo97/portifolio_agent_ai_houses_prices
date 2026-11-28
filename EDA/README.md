@@ -28,7 +28,7 @@ competição (baixado do espelho no OpenML, id 42165, que não exige login no Ka
 | `EDA_casas.ipynb` | Análise e limpeza, executado com as saídas (salva `data/1_silver/casas.csv`) |
 | `EDA_bairros.ipynb` | Padrão do bairro: perfil dos 25 bairros, PCA, cotovelo e silhueta, K-Means, comparação com as alternativas (acrescenta `NeighborhoodClass` à silver e salva `classes_bairro.csv`) |
 | `util_etl/limpeza.py` | `LimparCasas`: métodos de limpeza encadeáveis, cada mudança registrada |
-| `util_etl/constantes.py` | Quais NA significam "não tem", limites dos outliers |
+| `util_etl/constantes.py` | Quais NA significam "não tem", limites dos outliers, colunas em pés e pés² |
 
 O código do PCA + K-Means fica em `src/ml/bairros.py`, porque o app usa o mesmo na aba
 interativa da página "Modelo e EDA". Rode os notebooks nesta ordem: `EDA_casas` recria a
@@ -49,6 +49,7 @@ limpeza = (
     .codigos_como_categoria()
     .remover_outliers()
     .colunas_do_comprador()
+    .em_metros()
     .inteiros()
 )
 silver, registro = limpeza.df, limpeza.relatorio()
@@ -64,8 +65,9 @@ silver, registro = limpeza.df, limpeza.relatorio()
 | Sem garagem, sem ano de garagem | `GarageYrBlt` | copiado de `YearBuilt` | 81 |
 | Um sistema elétrico desconhecido | `Electrical` | moda | 1 |
 | Código numérico que é categoria | `MSSubClass` (60 = "2 andares, 1946 ou depois") | texto `MS60` | todas |
-| Vendas parciais de casas enormes a preço de fazenda | `GrLivArea > 4000` e `SalePrice < 300 mil` | removidas (recomendação do autor da base) | 2 |
+| Vendas parciais de casas enormes a preço de fazenda | `GrLivArea > 4000` pés² (~372 m²) e `SalePrice < 300 mil` | removidas (recomendação do autor da base; o corte roda antes da conversão) | 2 |
 | O comprador conta banheiros e andares; a base só traz as partes | `TotalBath` (lavabo = 0,5), `Stories` (2 se há 2º andar) | colunas criadas | todas |
+| A base mede em pés e pés²; no Brasil se fala em m² | 17 áreas (`GrLivArea`, `LotArea`, `GarageArea`...) e `LotFrontage` | m² inteiros (× 0,0929) e metros com 1 casa decimal (× 0,3048) | todas |
 | O usuário não conhece os 25 bairros | `NeighborhoodClass` (Popular, Médio, Alto padrão, Luxo) | PCA + K-Means no `EDA_bairros.ipynb` | todas |
 
 Princípio: **marcar, não inventar**. Só as 2 vendas atípicas documentadas saem.

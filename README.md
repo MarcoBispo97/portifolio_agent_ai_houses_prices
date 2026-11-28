@@ -160,7 +160,8 @@ e cada decisão de limpeza em [`EDA/README.md`](EDA/README.md). O que orientou o
 | --- | --- |
 | `SalePrice` é assimétrico à direita (assimetria 1,88 → 0,12 com `log1p`) | o modelo aprende `log1p(preço)`, que também é a métrica do Kaggle (RMSLE) |
 | Em 15 colunas, NA quer dizer "sem piscina / sem garagem / sem porão" | NA vira a categoria `"None"` (ou `0` nas áreas), não é imputado como desconhecido |
-| 2 casas enormes (> 4.000 pés²) vendidas parcialmente a preço de fazenda | removidas, como recomenda o autor da base; nada mais sai |
+| 2 casas enormes (> 4.000 pés², ~372 m²) vendidas parcialmente a preço de fazenda | removidas, como recomenda o autor da base; nada mais sai |
+| A base mede tudo em pés e pés² | a limpeza converte para **m²** (inteiros, como nos anúncios) e metros: o app, o SQL, o SHAP e o agente falam em m² |
 | A base traz banheiros e lavabos separados por andar, e não o número de andares | a limpeza cria **Banheiros** (lavabo = 0,5) e **Andares** (2 se há 2º andar) |
 | Área útil (r = 0,73), vagas (0,68) e banheiros (0,68) sobem o preço quase em linha reta | entram como estão; quartos (r = 0,21) pesam pouco sozinhos, porque repetem a área |
 | Estado de conservação tem r ≈ 0, mas não é inútil: casas novas recebem a nota 5 ("média") e casas antigas bem cuidadas 6-9; abaixo de 5 o preço despenca | relação não linear: as árvores do modelo aprendem, uma correlação não mostra |
@@ -173,7 +174,7 @@ Notebook: [`EDA/EDA_bairros.ipynb`](EDA/EDA_bairros.ipynb). Código: [`src/ml/ba
 
 1. **Perfil.** Cada bairro vira 11 variáveis, calculadas **só com as casas de treino** (a
    mesma divisão do treino, para o preço das casas de teste não vazar para a feature): preço
-   mediano, preço por pé², qualidade, ano de construção, área útil, terreno, vagas,
+   mediano, preço por m², qualidade, ano de construção, área útil, terreno, vagas,
    banheiros, conservação, nota da cozinha e do acabamento externo.
 2. **PCA.** As variáveis se repetem (bairro caro também tem casas melhores e mais novas), então
    o perfil padronizado passa por um PCA. A **PC1 explica 70% da variância** e tem correlação
@@ -195,10 +196,10 @@ o bairro, 5 folds):
 
 | Agrupamento | Opções para o usuário | R² da classe | RMSLE do modelo (CV) |
 | --- | --- | --- | --- |
-| sem bairro | 0 | 0,000 | 0,1701 |
-| K-Means em preço e preço/pé² (sem PCA) | 4 | 0,461 | 0,1494 |
-| **K-Means em PC1 + preço (escolhido)** | **4** | **0,513** | **0,1489** |
-| nome do bairro | 25 | 0,573 | 0,1445 |
+| sem bairro | 0 | 0,000 | 0,1689 |
+| K-Means em preço e preço/m² (sem PCA) | 4 | 0,461 | 0,1485 |
+| **K-Means em PC1 + preço (escolhido)** | **4** | **0,513** | **0,1480** |
+| nome do bairro | 25 | 0,573 | 0,1439 |
 
 Com o PCA, as 4 classes explicam mais do preço do que agrupando só pelas variáveis de preço,
 e ficam perto dos 25 nomes, com uma pergunta que qualquer pessoa responde. Nas casas de teste
@@ -216,19 +217,20 @@ métrica é o RMSE do log do preço (RMSLE do Kaggle).
 
 | Modelo | Tipo | RMSLE na CV | ± desvio |
 | --- | --- | --- | --- |
-| **Blend (XGBoost + CatBoost)** | **blend** | **0,1478** | 0,0123 |
-| Blend (GradientBoosting + XGBoost + CatBoost) | blend | 0,1480 | 0,0124 |
-| Blend (GradientBoosting + Ridge) | blend | 0,1483 | 0,0113 |
-| GradientBoosting | árvore | 0,1500 | 0,0127 |
-| XGBoost | árvore | 0,1500 | 0,0123 |
-| CatBoost | árvore | 0,1501 | 0,0123 |
-| LightGBM | árvore | 0,1516 | 0,0129 |
-| RandomForest | árvore | 0,1566 | 0,0168 |
-| Ridge / Lasso / ElasticNet | linear | 0,1595 | 0,0096 |
+| **Blend (CatBoost + Ridge)** | **blend** | **0,1471** | 0,0106 |
+| Blend (CatBoost + XGBoost) | blend | 0,1475 | 0,0126 |
+| Blend (CatBoost + XGBoost + GradientBoosting) | blend | 0,1478 | 0,0125 |
+| CatBoost | árvore | 0,1492 | 0,0122 |
+| XGBoost | árvore | 0,1494 | 0,0128 |
+| GradientBoosting | árvore | 0,1497 | 0,0123 |
+| LightGBM | árvore | 0,1507 | 0,0122 |
+| RandomForest | árvore | 0,1562 | 0,0166 |
+| Ridge / Lasso / ElasticNet | linear | 0,1595 | 0,0097 |
 
-**Por que as árvores vencem agora:** o estado de conservação e o padrão do bairro têm efeitos
-não lineares e interagem com a área (o mesmo pé² vale mais num bairro de luxo). Os lineares
-não capturam isso. A média de dois boostings diferentes reduz um pouco a variância de cada um.
+**Por que as árvores lideram:** o estado de conservação e o padrão do bairro têm efeitos
+não lineares e interagem com a área (o mesmo m² vale mais num bairro de luxo). Os lineares
+sozinhos não capturam isso, mas erram de um jeito diferente das árvores: a média do CatBoost
+com o Ridge corrige um pouco cada um e tem o menor desvio entre os folds.
 
 ### Passo 2: ablação, o que cada característica acrescenta
 
@@ -236,13 +238,13 @@ O erro de CV do modelo final **sem** cada característica (as outras ficam):
 
 | Sem... | RMSLE na CV | Aumento do erro |
 | --- | --- | --- |
-| Área útil | 0,1900 | +0,0422 |
-| Padrão do bairro | 0,1675 | +0,0197 |
-| Estado de conservação | 0,1605 | +0,0127 |
-| Banheiros | 0,1598 | +0,0120 |
-| Andares | 0,1574 | +0,0096 |
-| Vagas na garagem | 0,1560 | +0,0082 |
-| Quartos | 0,1538 | +0,0059 |
+| Área útil | 0,1917 | +0,0446 |
+| Padrão do bairro | 0,1670 | +0,0199 |
+| Estado de conservação | 0,1604 | +0,0133 |
+| Banheiros | 0,1569 | +0,0098 |
+| Andares | 0,1567 | +0,0097 |
+| Vagas na garagem | 0,1544 | +0,0073 |
+| Quartos | 0,1522 | +0,0052 |
 
 Todas ajudam. O padrão do bairro é a segunda que mais faz falta, depois da área. Os quartos
 acrescentam menos, porque boa parte da informação já está na área útil.
@@ -251,14 +253,14 @@ acrescentam menos, porque boa parte da informação já está na área útil.
 
 | Métrica | 7 características | Referência: todas as 87 features |
 | --- | --- | --- |
-| RMSLE (métrica do Kaggle) | **0,1562** | 0,1071 |
-| RMSE | US$ 28.179 | US$ 17.612 |
-| MAE | US$ 19.686 | US$ 12.621 |
-| MAPE | 11,6% | 7,6% |
-| R² | **0,856** | 0,944 |
+| RMSLE (métrica do Kaggle) | **0,1564** | 0,1078 |
+| RMSE | US$ 28.047 | US$ 17.451 |
+| MAE | US$ 19.764 | US$ 12.633 |
+| MAPE | 11,6% | 7,7% |
+| R² | **0,858** | 0,945 |
 
 **A troca:** com 7 perguntas simples o modelo explica ~86% da variação dos preços e erra em
-média ~12%. Com as 87 features (referência: Blend XGBoost + Lasso) o erro cai para ~7,6%, mas
+média ~12%. Com as 87 features (referência: Blend CatBoost + Lasso) o erro cai para ~7,7%, mas
 o agente teria que pedir dezenas de informações técnicas, como a qualidade do acabamento ou a
 área acabada do porão. Depois do teste, o modelo é retreinado com as 1.458 casas e salvo em
 `data/2_gold/modelo.joblib`. A "faixa provável" mostrada ao usuário vem dos quantis de 10% e
@@ -281,8 +283,8 @@ valor SHAP é um efeito em log. Cada contribuição aparece de dois jeitos exato
 - `efeito_pct = exp(shap) − 1`: a característica multiplica o preço por `1 + efeito_pct`;
 - `efeito_usd = shap × inclinação`, em que a inclinação é a secante de `exp` entre a base e a
   previsão. Os efeitos em dólares somam `preço − base`, então a cascata fecha no preço previsto.
-  O XGBoost calcula em float32, então o fechamento é de ~1e-5 do log do preço: centavos, no
-  máximo cerca de um dólar.
+  Quando o blend tem XGBoost, que calcula em float32, o fechamento é de ~1e-5 do log do
+  preço: centavos, no máximo cerca de um dólar.
 
 **Campos que o usuário não informa.** Se o usuário disser só a área e o padrão do bairro, os
 outros campos recebem o valor típico das **25 vendas reais mais parecidas** (distância em
@@ -307,7 +309,7 @@ Decisões de projeto:
   parâmetros opcionais com tipo, faixa e valor típico. O padrão do bairro lista os bairros de
   cada opção, então o usuário pode dizer "Northridge Heights" e o agente usa "Luxo".
   Retreinar com outras características atualiza a tool sozinho.
-- **O prompt traduz a linguagem do comprador:** m² → pés² (× 10,764), "2 banheiros e 1
+- **O prompt traduz a linguagem do comprador:** "2 banheiros e 1
   lavabo" → 2,5, "sobrado" → 2 andares, "ótimo estado" → 8-9, "bairro nobre" → Luxo.
 - **Erros voltam para o LLM como texto** (campo desconhecido, categoria inválida com a lista das
   válidas, SQL errado), para ele corrigir a chamada em vez de quebrar o app. Se o Groq recusar
@@ -330,36 +332,36 @@ Exemplo (execução real, `openai/gpt-oss-120b` no Groq):
 
 > **Um sobrado de 2 andares com 180 m², 4 quartos, 2 banheiros e 1 lavabo, 2 vagas, em ótimo estado, em Northridge Heights. Quanto vale?**
 >
-> *Ferramenta:* `prever_preco(BedroomAbvGr=4, GarageCars=2, GrLivArea=1938, NeighborhoodClass=Luxo, OverallCond=8, Stories=2, TotalBath=2.5)`
+> *Ferramenta:* `prever_preco(BedroomAbvGr=4, GarageCars=2, GrLivArea=180, NeighborhoodClass=Luxo, OverallCond=8, Stories=2, TotalBath=2.5)`
 >
-> Estimo **US$ 251.808** (provavelmente entre **US$ 213.982** e **US$ 305.308**).
+> Estimo **US$ 271.558** (provavelmente entre US$ 226.040 e US$ 328.539).
 >
-> Uma casa típica em Ames vale **US$ 166.771**; a partir daí:
+> Uma casa típica em Ames vale **US$ 163.830**; a partir daí:
 >
-> - Padrão do bairro (Luxo): **+US$ 40.708** (+21,8%)
-> - Área útil (1.938 pés²): **+US$ 40.395** (+21,6%)
-> - Estado de conservação (8/10): **+US$ 17.028** (+8,6%)
-> - Quartos (4): **−US$ 10.289** (−4,9%)
-> - Andares (2): **−US$ 8.416** (−4,0%)
-> - Banheiros (2,5): **+US$ 5.012** (+2,5%)
-> - Vagas na garagem (2): **+US$ 599** (+0,3%)
+> - Área útil (180 m²): **+US$ 48.029** (+25,3%)
+> - Padrão do bairro (Luxo): **+US$ 47.948** (+25,2%)
+> - Estado de conservação (8/10): **+US$ 26.703** (+13,3%)
+> - Andares (2): **−US$ 12.917** (−5,9%)
+> - Quartos (4): **−US$ 11.044** (−5,0%)
+> - Banheiros (2,5): **+US$ 6.119** (+2,9%)
+> - Vagas na garagem (2): **+US$ 2.891** (+1,4%)
 >
-> O preço base mais essas contribuições somam o valor previsto. Os maiores impulsionadores são
-> o padrão de bairro "Luxo" e a grande área útil.
+> O preço base mais essas contribuições somam o valor previsto. Os dois maiores impulsionadores
+> são a área ampla e o padrão de bairro "Luxo", que elevam bastante o preço.
 
 > **E se o bairro fosse popular?**
 >
 > *Ferramenta:* `comparar_cenarios(antes={... NeighborhoodClass=Luxo ...}, mudancas={NeighborhoodClass=Popular})`
 >
-> Num bairro popular, o preço cai **US$ 65.842** (−26,1%): de **US$ 251.808** para **US$ 185.967**.
+> Num bairro popular, o preço cai **US$ 80.702** (−29,7%): de US$ 271.558 para US$ 190.857.
 >
-> - Padrão do bairro: de +US$ 40.708 para −US$ 26.912 (**−US$ 67.620**)
-> - Área útil: de +US$ 40.395 para +US$ 34.767 (**−US$ 5.628**)
-> - Quartos: de −US$ 10.289 para −US$ 6.219 (**+US$ 4.070**)
+> - Padrão do bairro: de +US$ 47.948 para −US$ 29.314 (**−US$ 77.262**)
+> - Área útil (180 m²): de +US$ 48.029 para +US$ 41.426 (**−US$ 6.603**)
+> - Quartos (4): de −US$ 11.044 para −US$ 7.676 (**+US$ 3.368**)
 > - ...
 >
-> Essas variações somam a diferença de preço. Como o modelo inclui interações (padrão do
-> bairro × área útil), mudar o padrão do bairro altera também o peso das demais características.
+> Essas variações somam a diferença de preço; a maior queda vem da mudança do padrão do bairro,
+> que perde o forte impulso positivo de "Luxo" e passa a reduzir o valor.
 
 Repare que 4 quartos *tiram* valor: com a área fixa, mais quartos significam cômodos menores.
 É o que o modelo aprendeu dos dados, e o SHAP deixa isso visível.
@@ -372,7 +374,7 @@ Repare que 4 quartos *tiram* valor: com a área fixa, mais quartos significam c�
 | Página | O que mostra | Precisa da chave do Groq |
 | --- | --- | --- |
 | **Assistente** | chat em que **toda resposta com dados traz gráfico na própria mensagem**: a cascata SHAP de uma casa; as cascatas de antes e depois num "e se...?"; os clusters dos bairros + o SHAP global em "como você classificou os bairros?"; o SHAP global + a ablação, a comparação de modelos ou o previsto x real nas perguntas sobre o modelo; barras para resultados de SQL. O painel "Ferramentas usadas" traz as tabelas, as entradas (informadas x assumidas) e o SQL | sim |
-| **Simulador de preço** | as 7 características (com a conversão para m² e os bairros de cada padrão); o cartão de preço e a cascata SHAP mudam a cada alteração | não |
+| **Simulador de preço** | as 7 características (área em m² e os bairros de cada padrão); o cartão de preço e a cascata SHAP mudam a cada alteração | não |
 | **Modelo e EDA** | indicadores, distribuição de preços, preço por bairro, ablação, SHAP global, **PCA + K-Means interativo dos bairros**, comparação de modelos, previsto x real no teste | não |
 
 **PCA + K-Means interativo** (aba "Padrão do bairro"): escolha as variáveis do perfil que
@@ -411,10 +413,10 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
 
 - **Só Ames, Iowa, 2006-2010.** O modelo não sabe nada de outras cidades (nem do Brasil) ou do
   mercado de hoje; o agente avisa. Os preços são em dólares da época.
-- **7 perguntas simples custam precisão:** MAPE de 11,6% contra 7,6% com todas as features. A
+- **7 perguntas simples custam precisão:** MAPE de 11,6% contra 7,7% com todas as features. A
   maior perda é a qualidade do acabamento, que o comprador não sabe dar numa nota de 1 a 10.
   É uma escolha consciente de experiência do usuário; `treino.entradas` no `config.yaml` muda isso.
-- **SHAP não é causalidade.** "Padrão do bairro +US$ 40 mil" é o que o modelo aprendeu dos
+- **SHAP não é causalidade.** "Padrão do bairro +US$ 48 mil" é o que o modelo aprendeu dos
   dados, não uma garantia. O prompt faz o agente dizer isso quando perguntam sobre investimento.
 - **Campos assumidos aumentam a incerteza**, e a faixa provável ainda não se alarga por isso.
   Próximo passo: alargar a faixa conforme o número de campos assumidos (ou regressão quantílica
