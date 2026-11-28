@@ -4,7 +4,7 @@ O comprador não precisa saber o nome do bairro: basta dizer se é popular, méd
 ou de luxo. A classe vem do perfil de cada bairro, calculado só com as casas de treino (a
 mesma divisão do ``src/treinar.py``), para o preço das casas de teste não vazar para a feature:
 
-1. **perfil**: 11 variáveis por bairro (preço, preço por pé², qualidade, ano, área, terreno,
+1. **perfil**: 11 variáveis por bairro (preço, preço por m², qualidade, ano, área, terreno,
    vagas, banheiros, conservação, cozinha e acabamento externo);
 2. **PCA** do perfil padronizado: a 1ª componente (PC1) resume o "padrão" do bairro numa
    escala só (sobe com preço, qualidade e acabamento);
@@ -34,7 +34,7 @@ PRECO = "preco_mediano"
 # Variável do perfil -> (coluna da casa, agregação por bairro, usar log no PCA?, rótulo)
 VARIAVEIS_PERFIL = {
     "preco_mediano": ("SalePrice", "median", True, "Preço mediano"),
-    "preco_pe2_mediano": ("preco_pe2", "median", True, "Preço por pé²"),
+    "preco_m2_mediano": ("preco_m2", "median", True, "Preço por m²"),
     "qualidade": ("OverallQual", "median", False, "Qualidade geral"),
     "ano_construcao": ("YearBuilt", "median", False, "Ano de construção"),
     "area_util": ("GrLivArea", "median", True, "Área útil"),
@@ -50,7 +50,7 @@ VARIAVEIS_PERFIL = {
 ESPACOS = {
     "pc1_preco": "PC1 + preço mediano (usado no modelo)",
     "pc1_pc2": "PC1 + PC2 (só PCA)",
-    "so_preco": "Preço + preço por pé² (sem PCA)",
+    "so_preco": "Preço + preço por m² (sem PCA)",
 }
 ESPACO_PADRAO = "pc1_preco"
 
@@ -83,10 +83,10 @@ def perfil_dos_bairros(casas: pd.DataFrame) -> pd.DataFrame:
         casas: Casas da silver (de preferência só as de treino).
 
     Returns:
-        Perfil na escala original (US$, pés², notas), com o bairro no índice.
+        Perfil na escala original (US$, m², notas), com o bairro no índice.
     """
     casas = casas.assign(
-        preco_pe2=casas["SalePrice"] / casas["GrLivArea"],
+        preco_m2=casas["SalePrice"] / casas["GrLivArea"],
         nota_cozinha=casas["KitchenQual"].map(ESCALA_QUALIDADE),
         nota_externa=casas["ExterQual"].map(ESCALA_QUALIDADE),
     )
@@ -201,7 +201,7 @@ def agrupar(
     elif espaco == "pc1_pc2":
         pontos = np.column_stack([_padronizar(componentes["pc1"]), _padronizar(componentes["pc2"])])
     else:
-        pontos = padronizar_perfil(perfil, [PRECO, "preco_pe2_mediano"]).to_numpy()
+        pontos = padronizar_perfil(perfil, [PRECO, "preco_m2_mediano"]).to_numpy()
     kmeans = KMeans(k, n_init=20, random_state=semente).fit(pontos)
     resultado = perfil.assign(
         pc1=componentes["pc1"],

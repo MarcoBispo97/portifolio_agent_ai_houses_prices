@@ -180,7 +180,7 @@ class PreditorDePreco:
         Valores vazios (``None``, ``""``) significam "não informado".
 
         Args:
-            casa: ``{coluna: valor}``, ex.: ``{"GrLivArea": 1800, "NeighborhoodClass": "Médio"}``.
+            casa: ``{coluna: valor}``, ex.: ``{"GrLivArea": 167, "NeighborhoodClass": "Médio"}``.
 
         Returns:
             ``(entradas limpas, avisos)``; valores fora da faixa do treino só geram aviso,
@@ -394,7 +394,7 @@ class PreditorDePreco:
         return cabeca
 
     def _exibir(self, feature: str, valor) -> str:
-        """Valor como o usuário lê: ``"NridgHt (Northridge Heights)"``, ``"1.800"``...
+        """Valor como o usuário lê: ``"NridgHt (Northridge Heights)"``, ``"167"``...
 
         Args:
             feature: Nome da coluna.

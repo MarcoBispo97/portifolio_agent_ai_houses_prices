@@ -1,7 +1,7 @@
 {
-  "nome_modelo": "Blend(XGBoost+CatBoost)",
-  "melhor_com_todas": "Blend(XGBoost+Lasso)",
-  "treinado_em": "2026-11-27T19:53:55",
+  "nome_modelo": "Blend(CatBoost+Ridge)",
+  "melhor_com_todas": "Blend(CatBoost+Lasso)",
+  "treinado_em": "2026-11-28T16:49:58",
   "n_casas": 1458,
   "n_treino": 1166,
   "n_teste": 292,
@@ -24,23 +24,23 @@
     "Stories",
     "NeighborhoodClass"
   ],
-  "cv_rmse": 0.14781500548438284,
-  "cv_rmse_todas": 0.10934988551391159,
+  "cv_rmse": 0.14708155242211876,
+  "cv_rmse_todas": 0.10955699527655809,
   "teste": {
-    "rmsle": 0.15623335624378593,
-    "rmse_usd": 28179.161587680846,
-    "mae_usd": 19686.397147219206,
-    "mape": 0.11563399063039127,
-    "r2": 0.8562446883669329
+    "rmsle": 0.15642268921571267,
+    "rmse_usd": 28047.281256186794,
+    "mae_usd": 19763.819815161492,
+    "mape": 0.1156321992883186,
+    "r2": 0.8575871083380577
   },
   "teste_todas_features": {
-    "rmsle": 0.1070500909601474,
-    "rmse_usd": 17612.282217076692,
-    "mae_usd": 12621.442424538689,
-    "mape": 0.07613084536002142,
-    "r2": 0.9438436286284906
+    "rmsle": 0.10775301761417298,
+    "rmse_usd": 17450.92252778307,
+    "mae_usd": 12633.487884768252,
+    "mape": 0.07651863052900607,
+    "r2": 0.944867898556414
   },
-  "preco_base": 166770.67658537664,
+  "preco_base": 163829.66249873786,
   "parametros": {
     "Ridge": {
       "alpha": 3

@@ -122,7 +122,7 @@ def aba_padrao_do_bairro() -> None:
     eixos = {
         "pc1_preco": ("pc1", "preco_mediano", "PC1: padrão do bairro", "preço mediano"),
         "pc1_pc2": ("pc1", "pc2", "PC1: padrão do bairro", "PC2"),
-        "so_preco": ("preco_mediano", "preco_pe2_mediano", "preço mediano", "preço por pé²"),
+        "so_preco": ("preco_mediano", "preco_m2_mediano", "preço mediano", "preço por m²"),
     }[espaco]
     ordem = CLASSES_BAIRRO if e_o_do_modelo else nomes_genericos(k)
     if not e_o_do_modelo and k == K_DO_MODELO:  # 4 grupos de outro jeito não são os do modelo

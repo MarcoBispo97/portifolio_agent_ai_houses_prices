@@ -59,17 +59,17 @@ DEPENDENCIAS = {
 ROTULOS = {
     "OverallQual": "Qualidade geral (1-10)",
     "OverallCond": "Estado de conservação (1-10)",
-    "GrLivArea": "Área útil (pés²)",
-    "TotalSF": "Área total com porão (pés²)",
-    "TotalBsmtSF": "Área do porão (pés²)",
-    "1stFlrSF": "Área do 1º andar (pés²)",
-    "2ndFlrSF": "Área do 2º andar (pés²)",
-    "BsmtFinSF1": "Área acabada do porão (pés²)",
-    "BsmtUnfSF": "Área inacabada do porão (pés²)",
-    "LotArea": "Área do terreno (pés²)",
-    "LotFrontage": "Frente do terreno (pés)",
+    "GrLivArea": "Área útil (m²)",
+    "TotalSF": "Área total com porão (m²)",
+    "TotalBsmtSF": "Área do porão (m²)",
+    "1stFlrSF": "Área do 1º andar (m²)",
+    "2ndFlrSF": "Área do 2º andar (m²)",
+    "BsmtFinSF1": "Área acabada do porão (m²)",
+    "BsmtUnfSF": "Área inacabada do porão (m²)",
+    "LotArea": "Área do terreno (m²)",
+    "LotFrontage": "Frente do terreno (m)",
     "GarageCars": "Vagas na garagem",
-    "GarageArea": "Área da garagem (pés²)",
+    "GarageArea": "Área da garagem (m²)",
     "GarageFinish": "Acabamento da garagem",
     "GarageType": "Tipo de garagem",
     "GarageYrBlt": "Ano da garagem",
@@ -96,12 +96,12 @@ ROTULOS = {
     "FireplaceQu": "Qualidade da lareira",
     "Fireplaces": "Lareiras",
     "CentralAir": "Ar central",
-    "TotalPorchSF": "Área de varandas e deck (pés²)",
+    "TotalPorchSF": "Área de varandas e deck (m²)",
     "QualityLivingArea": "Qualidade x área útil",
     "TotRmsAbvGrd": "Cômodos acima do solo",
     "BedroomAbvGr": "Quartos",
     "KitchenAbvGr": "Cozinhas acima do solo",
-    "MasVnrArea": "Área de revestimento de alvenaria (pés²)",
+    "MasVnrArea": "Área de revestimento de alvenaria (m²)",
     "Foundation": "Fundação",
     "SaleCondition": "Condição da venda",
     "SaleType": "Tipo de venda",
@@ -111,9 +111,9 @@ ROTULOS = {
     "HouseStyle": "Estilo da casa",
     "Exterior1st": "Revestimento externo",
     "LotShape": "Formato do terreno",
-    "WoodDeckSF": "Área do deck (pés²)",
-    "OpenPorchSF": "Área da varanda aberta (pés²)",
-    "PoolArea": "Área da piscina (pés²)",
+    "WoodDeckSF": "Área do deck (m²)",
+    "OpenPorchSF": "Área da varanda aberta (m²)",
+    "PoolArea": "Área da piscina (m²)",
     "MoSold": "Mês da venda",
 }
 
@@ -200,7 +200,7 @@ def rotulo(feature: str) -> str:
         feature: Nome da coluna, ex.: ``"GrLivArea"``.
 
     Returns:
-        Ex.: ``"Área útil (pés²)"``.
+        Ex.: ``"Área útil (m²)"``.
     """
     return ROTULOS.get(feature, feature)
 

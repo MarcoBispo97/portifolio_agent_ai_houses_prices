@@ -1,11 +1,11 @@
 {
   "GrLivArea": {
-    "rotulo": "Área útil (pés²)",
+    "rotulo": "Área útil (m²)",
     "tipo": "numero",
     "inteiro": true,
-    "min": 334.0,
-    "max": 4476.0,
-    "padrao": 1461.5
+    "min": 31.0,
+    "max": 416.0,
+    "padrao": 136.0
   },
   "BedroomAbvGr": {
     "rotulo": "Quartos",
