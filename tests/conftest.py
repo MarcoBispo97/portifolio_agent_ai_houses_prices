@@ -3,7 +3,7 @@
 ``GroqFalso`` segue um roteiro: cada item é a próxima resposta do "modelo".
 
 * ``"texto"``: resposta final, sem tools;
-* ``[("prever_preco", {"GrLivArea": 1800})]``: o modelo pede essas tools;
+* ``[("prever_preco", {"GrLivArea": 167})]``: o modelo pede essas tools;
 * uma exceção: o Groq devolve esse erro (veja a fixture ``erro_do_groq``).
 
 Uso num teste: ``agente, cliente = novo_agente(["resposta final"])``.
@@ -72,14 +72,14 @@ class PreditorFalso:
             contribuicoes=[
                 {
                     "feature": "GrLivArea",
-                    "rotulo": "Área útil (pés²)",
-                    "valor": "1.800",
+                    "rotulo": "Área útil (m²)",
+                    "valor": "167",
                     "shap": 0.2,
                     "efeito_usd": 40_000.0,
                     "efeito_pct": 22.1,
                 }
             ],
-            informados={"Área útil (pés²)": "1.800"},
+            informados={"Área útil (m²)": "167"},
             assumidos={},
         )
 

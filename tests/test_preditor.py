@@ -38,7 +38,7 @@ def test_modelo_usa_as_7_caracteristicas_do_comprador(preditor):
 
 
 def test_dolares_do_shap_somam_o_preco(preditor):
-    previsao = preditor.prever({"GrLivArea": 2000, "NeighborhoodClass": "Luxo"})
+    previsao = preditor.prever({"GrLivArea": 186, "NeighborhoodClass": "Luxo"})
     total = previsao.preco_base + sum(c["efeito_usd"] for c in previsao.contribuicoes)
     assert total == pytest.approx(previsao.preco, rel=FECHAMENTO)
     assert previsao.minimo < previsao.preco < previsao.maximo
@@ -51,11 +51,11 @@ def test_porcentagens_do_shap_multiplicam_ate_o_preco(preditor):
 
 
 def test_area_e_padrao_do_bairro_aumentam_o_preco(preditor):
-    pequena = preditor.prever({"GrLivArea": 1000, "NeighborhoodClass": "Popular"}).preco
-    grande = preditor.prever({"GrLivArea": 2500, "NeighborhoodClass": "Luxo"}).preco
+    pequena = preditor.prever({"GrLivArea": 93, "NeighborhoodClass": "Popular"}).preco
+    grande = preditor.prever({"GrLivArea": 232, "NeighborhoodClass": "Luxo"}).preco
     assert grande > pequena * 1.5
     precos = [
-        preditor.prever({"GrLivArea": 1800, "NeighborhoodClass": c}).preco
+        preditor.prever({"GrLivArea": 167, "NeighborhoodClass": c}).preco
         for c in ["Popular", "Médio", "Alto padrão", "Luxo"]
     ]
     assert precos == sorted(precos)  # cada padrão de bairro vale mais que o anterior
@@ -85,7 +85,7 @@ def test_categoria_ignora_maiusculas_e_invalida_lista_as_opcoes(preditor):
 def test_campo_desconhecido_e_valor_fora_da_faixa(preditor):
     with pytest.raises(ValueError, match="campo desconhecido 'Piscina'"):
         preditor.prever({"Piscina": 1})
-    avisos = preditor.prever({"GrLivArea": 9000}).avisos
+    avisos = preditor.prever({"GrLivArea": 900}).avisos
     assert any("fora da faixa do treino" in a for a in avisos)
 
 

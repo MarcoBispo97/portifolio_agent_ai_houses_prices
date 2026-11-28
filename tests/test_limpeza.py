@@ -64,3 +64,11 @@ def test_codigo_vira_categoria_e_a_bronze_nao_muda():
     df = LimparCasas(bronze).codigos_como_categoria(["MSSubClass"]).df
     assert df["MSSubClass"].tolist() == ["MS60", "MS20", "MS20"]
     assert bronze["MSSubClass"].tolist() == [60, 20, 20]
+
+
+def test_areas_viram_metros_quadrados_e_a_frente_vira_metros():
+    bronze = pd.DataFrame({"GrLivArea": [1500, 4500], "LotFrontage": [60.0, 80.0]})
+    limpeza = LimparCasas(bronze).em_metros(["GrLivArea"], ["LotFrontage"])
+    assert limpeza.df["GrLivArea"].tolist() == [139, 418]  # m² inteiros, como nos anúncios
+    assert limpeza.df["LotFrontage"].tolist() == [18.3, 24.4]
+    assert limpeza.relatorio()["etapa"].tolist() == ["pés² -> m²", "pés -> metros"]

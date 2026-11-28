@@ -8,12 +8,12 @@ from tools.prever_preco import tool
 
 ESQUEMA = {
     "GrLivArea": {
-        "rotulo": "Área útil (pés²)",
+        "rotulo": "Área útil (m²)",
         "tipo": "numero",
         "inteiro": True,
-        "min": 334.0,
-        "max": 4476.0,
-        "padrao": 1464.0,
+        "min": 31.0,
+        "max": 416.0,
+        "padrao": 136.0,
     },
     "KitchenQual": {
         "rotulo": "Qualidade da cozinha",
@@ -42,9 +42,9 @@ def test_schema_tem_um_parametro_opcional_por_caracteristica():
     propriedades = schema["parameters"]["properties"]
     assert list(propriedades) == list(ESQUEMA)
     assert "required" not in schema["parameters"]  # tudo opcional: casas parecidas completam
-    # decimal aceito: o Groq recusaria 1937.52 (m² convertidos) num campo "integer"
+    # decimal aceito: o Groq recusaria 167.5 m² num campo "integer"
     assert propriedades["GrLivArea"]["type"] == ["number", "null"]
-    assert "334 a 4476" in propriedades["GrLivArea"]["description"]
+    assert "31 a 416" in propriedades["GrLivArea"]["description"]
 
 
 def test_categorias_sao_enums_com_o_significado():
@@ -63,7 +63,7 @@ def test_padrao_do_bairro_lista_os_bairros_de_cada_opcao():
 
 
 def test_entrada_ignora_campos_vazios():
-    assert tool.entrada({"GrLivArea": 1800, "Neighborhood": None}) == "GrLivArea=1800"
+    assert tool.entrada({"GrLivArea": 167, "Neighborhood": None}) == "GrLivArea=167"
     assert tool.entrada({}) == "(casa típica)"
 
 
@@ -72,13 +72,13 @@ def test_schema_real_tem_as_7_caracteristicas():
 
 
 def test_executar_envia_preco_e_shap_ao_llm():
-    previsao, texto = tool.executar({"GrLivArea": 1800}, Recursos(PreditorFalso(), None))
+    previsao, texto = tool.executar({"GrLivArea": 167}, Recursos(PreditorFalso(), None))
     enviado = json.loads(texto)
     assert previsao.preco == enviado["preco_previsto_usd"] == 200_000
     assert enviado["faixa_provavel_usd"] == [180_000, 220_000]
     assert enviado["contribuicoes"][0] == {
-        "caracteristica": "Área útil (pés²)",
-        "valor": "1.800",
+        "caracteristica": "Área útil (m²)",
+        "valor": "167",
         "efeito_usd": 40_000,
         "efeito_pct": 22.1,
     }

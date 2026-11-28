@@ -25,9 +25,9 @@ def test_cumprimento_responde_sem_tools(novo_agente):
 
 
 def test_preco_vem_do_modelo_com_shap(novo_agente):
-    roteiro = [[("prever_preco", {"GrLivArea": 1800})], "Cerca de US$ 200.000."]
+    roteiro = [[("prever_preco", {"GrLivArea": 167})], "Cerca de US$ 200.000."]
     agente, cliente = novo_agente(roteiro)
-    resposta = agente.responder("Quanto vale uma casa de 1.800 pés²?")
+    resposta = agente.responder("Quanto vale uma casa de 167 m²?")
 
     consulta = resposta.consultas[0]
     assert consulta["erro"] is None
@@ -40,7 +40,7 @@ def test_preco_vem_do_modelo_com_shap(novo_agente):
 def test_campo_invalido_volta_para_o_llm_corrigir(novo_agente):
     roteiro = [
         [("prever_preco", {"Piscina": "sim"})],
-        [("prever_preco", {"GrLivArea": 1800})],
+        [("prever_preco", {"GrLivArea": 167})],
         "Cerca de US$ 200.000.",
     ]
     agente, cliente = novo_agente(roteiro)
