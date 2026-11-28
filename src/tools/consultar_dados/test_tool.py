@@ -5,7 +5,12 @@ import pytest
 
 from tools import Recursos
 from tools.consultar_dados import tool
-from tools.consultar_dados.banco import BancoSomenteLeitura, ConsultaNaoPermitida, validar_sql
+from tools.consultar_dados.banco import (
+    BancoSomenteLeitura,
+    ConsultaNaoPermitida,
+    carregar_casas,
+    validar_sql,
+)
 
 
 @pytest.fixture
@@ -40,3 +45,28 @@ def test_executar_devolve_linhas_para_a_tela_e_json_para_o_llm(banco):
     df, texto = tool.executar({"sql": sql}, Recursos(None, banco))
     assert df["Neighborhood"].tolist() == ["NridgHt"]
     assert texto == '[{"Neighborhood":"NridgHt","SalePrice":320000}]'
+
+
+def test_padrao_do_bairro_ordena_do_popular_ao_luxo():
+    """ORDER BY no padrão do bairro segue o preço, não o alfabeto (Alto padrão vinha antes)."""
+    classes = pd.Categorical(
+        ["Luxo", "Alto padrão", "Popular", "Médio"],
+        categories=["Popular", "Médio", "Alto padrão", "Luxo"],
+        ordered=True,
+    )
+    banco = BancoSomenteLeitura(
+        pd.DataFrame({"NeighborhoodClass": classes, "SalePrice": [4, 3, 1, 2]})
+    )
+    df = banco.consultar("SELECT NeighborhoodClass FROM casas ORDER BY NeighborhoodClass")
+    assert df["NeighborhoodClass"].tolist() == ["Popular", "Médio", "Alto padrão", "Luxo"]
+    assert df["NeighborhoodClass"].dtype == object  # o ENUM volta como texto para a tela
+
+
+def test_carregar_casas_guarda_o_padrao_do_bairro_em_ordem_de_preco():
+    casas = carregar_casas()
+    assert list(casas["NeighborhoodClass"].cat.categories) == [
+        "Popular",
+        "Médio",
+        "Alto padrão",
+        "Luxo",
+    ]
