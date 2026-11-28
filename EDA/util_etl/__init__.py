@@ -9,9 +9,11 @@ Mesmo padrão das classes de limpeza do projeto:
 
 from .constantes import (
     ALVO,
+    AREAS_PES2,
     AUSENCIA_CATEGORICA,
     AUSENCIA_NUMERICA,
     CODIGOS_CATEGORICOS,
+    COMPRIMENTOS_PES,
     ID,
 )
 from .limpeza import LimparCasas, limpar
@@ -20,8 +22,10 @@ __all__ = [
     "LimparCasas",
     "limpar",
     "ALVO",
+    "AREAS_PES2",
     "AUSENCIA_CATEGORICA",
     "AUSENCIA_NUMERICA",
     "CODIGOS_CATEGORICOS",
+    "COMPRIMENTOS_PES",
     "ID",
 ]

@@ -6,9 +6,13 @@ import pandas as pd
 
 from .constantes import (
     ALVO,
+    AREAS_PES2,
     AUSENCIA_CATEGORICA,
     AUSENCIA_NUMERICA,
     CODIGOS_CATEGORICOS,
+    COMPRIMENTOS_PES,
+    M2_POR_PE2,
+    M_POR_PE,
     OUTLIER_AREA_MINIMA,
     OUTLIER_PRECO_MAXIMO,
 )
@@ -173,6 +177,26 @@ class LimparCasas:
         self._registrar("coluna criada", "Stories = 2 se há 2º andar, senão 1", len(self.df))
         return self
 
+    def em_metros(
+        self,
+        areas: list[str] = AREAS_PES2,
+        comprimentos: list[str] = COMPRIMENTOS_PES,
+    ) -> LimparCasas:
+        """Converte pés² em m² (inteiros, como nos anúncios) e pés em metros (1 casa decimal).
+
+        Args:
+            areas: Colunas em pés².
+            comprimentos: Colunas em pés.
+
+        Returns:
+            ``self``.
+        """
+        self.df[areas] = (self.df[areas] * M2_POR_PE2).round().astype("int64")
+        self._registrar("pés² -> m²", f"{len(areas)} áreas (ex.: GrLivArea)", len(self.df))
+        self.df[comprimentos] = (self.df[comprimentos] * M_POR_PE).round(1)
+        self._registrar("pés -> metros", ", ".join(comprimentos), len(self.df))
+        return self
+
     def inteiros(self) -> LimparCasas:
         """Guarda como inteiro as colunas float que só têm inteiros (eram float pelos nulos).
 
@@ -212,6 +236,7 @@ def limpar(bronze: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         .codigos_como_categoria()
         .remover_outliers()
         .colunas_do_comprador()
+        .em_metros()
         .inteiros()
     )
     return limpeza.df, limpeza.relatorio()

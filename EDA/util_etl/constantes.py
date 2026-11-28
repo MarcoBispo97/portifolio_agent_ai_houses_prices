@@ -41,11 +41,35 @@ AUSENCIA_NUMERICA = [
 # "o dobro" do código 30).
 CODIGOS_CATEGORICOS = ["MSSubClass"]
 
-# De Cock (autor da base) recomenda tirar casas com mais de 4000 pés² de área útil: 2 delas
-# são vendas parciais de casas enormes a preço de fazenda, que ensinam ao modelo que mais
-# área diminui o preço.
+# De Cock (autor da base) recomenda tirar casas com mais de 4000 pés² (~372 m²) de área útil:
+# 2 delas são vendas parciais de casas enormes a preço de fazenda, que ensinam ao modelo que
+# mais área diminui o preço. O limite fica em pés² porque o corte roda antes da conversão.
 OUTLIER_AREA_MINIMA = 4000
 OUTLIER_PRECO_MAXIMO = 300_000
+
+# A base mede em pés e pés²; a silver guarda em metros e m², como se anuncia no Brasil.
+M2_POR_PE2 = 0.09290304
+M_POR_PE = 0.3048
+AREAS_PES2 = [
+    "LotArea",
+    "MasVnrArea",
+    "BsmtFinSF1",
+    "BsmtFinSF2",
+    "BsmtUnfSF",
+    "TotalBsmtSF",
+    "1stFlrSF",
+    "2ndFlrSF",
+    "LowQualFinSF",
+    "GrLivArea",
+    "GarageArea",
+    "WoodDeckSF",
+    "OpenPorchSF",
+    "EnclosedPorch",
+    "3SsnPorch",
+    "ScreenPorch",
+    "PoolArea",
+]
+COMPRIMENTOS_PES = ["LotFrontage"]
 
 ALVO = "SalePrice"
 ID = "Id"
