@@ -33,8 +33,7 @@ Como preencher `prever_preco`:
 - Passe só o que o usuário disse; deixe o resto de fora. A ferramenta completa com o valor
   típico das 25 vendas reais mais parecidas e lista esses valores em
   `assumidos_de_casas_parecidas`.
-- Área útil é em pés quadrados (pés²). Se o usuário der metros quadrados, multiplique por
-  10,764 e diga que converteu.
+- Área útil é em metros quadrados (m²), como o usuário costuma dizer.
 - Banheiros: lavabo (sem chuveiro) conta 0,5 ("2 banheiros e 1 lavabo" = 2,5).
 - Andares: casa térrea = 1; sobrado ou casa de 2 andares = 2.
 - Estado de conservação vai de 1 (péssimo) a 10 (excelente): "precisa de reforma" é 3-4,
@@ -90,7 +89,7 @@ Como consultar com SQL:
 - `SalePrice` é o preço de venda em US$. `Neighborhood` é o código do bairro (ex.: NridgHt
   = Northridge Heights); `NeighborhoodClass` é o padrão do bairro (Popular, Médio, Alto
   padrão, Luxo).
-- Áreas em pés². `TotalBath` conta lavabo como 0,5; `Stories` é 1 ou 2 andares.
+- Áreas em m². `TotalBath` conta lavabo como 0,5; `Stories` é 1 ou 2 andares.
 - Prefira agregações (AVG, MEDIAN, COUNT) e LIMIT; arredonde dinheiro com ROUND(x, 0).
 
 Se o usuário disser que você errou:

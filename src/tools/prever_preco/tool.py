@@ -42,7 +42,7 @@ def parametro(coluna: str, spec: dict) -> dict:
     Returns:
         Parâmetro para o schema de tool calling.
     """
-    if spec["tipo"] == "numero":  # "number" mesmo nos inteiros: 180 m² = 1937,52 pés²
+    if spec["tipo"] == "numero":  # "number" mesmo nos inteiros: o LLM pode mandar 2.5 banheiros
         return {
             "type": ["number", "null"],
             "description": f"{spec['rotulo']}. Faixa nos dados: {spec['min']:g} a "
@@ -102,7 +102,7 @@ def entrada(args: dict) -> str:
         args: Argumentos que o LLM enviou.
 
     Returns:
-        Ex.: ``"GrLivArea=1800, NeighborhoodClass=Médio"`` ou ``"(casa típica)"``.
+        Ex.: ``"GrLivArea=167, NeighborhoodClass=Médio"`` ou ``"(casa típica)"``.
     """
     informados = [f"{k}={v}" for k, v in args.items() if v not in (None, "")]
     return ", ".join(informados) or "(casa típica)"

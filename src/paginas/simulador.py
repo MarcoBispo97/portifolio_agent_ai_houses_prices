@@ -11,8 +11,6 @@ from ml.features import significado
 from ml.preditor import ModeloNaoTreinado
 from recursos import obter_preditor, versao_da_gold
 
-PES2_POR_M2 = 10.764
-
 titulo(
     "Simulador de preço",
     "Mude qualquer característica: o modelo de ML recalcula o preço na hora e o SHAP mostra "
@@ -39,8 +37,6 @@ with coluna_form, st.container(border=True):
         if spec["tipo"] == "numero":
             inteiro = spec["inteiro"]
             ajuda = f"Faixa nos dados: {spec['min']:g} a {spec['max']:g}"
-            if "pés²" in spec["rotulo"]:
-                ajuda += f" (1 m² = {PES2_POR_M2} pés²)"
             casa[coluna] = st.number_input(
                 spec["rotulo"],
                 min_value=0 if inteiro else 0.0,
@@ -50,8 +46,6 @@ with coluna_form, st.container(border=True):
                 help=ajuda,
                 key=chave,
             )
-            if "pés²" in spec["rotulo"]:
-                st.caption(f"≈ {casa[coluna] / PES2_POR_M2:,.0f} m²".replace(",", "."))
         else:
             opcoes, extras = spec["opcoes"], spec.get("significados")
             casa[coluna] = st.selectbox(
