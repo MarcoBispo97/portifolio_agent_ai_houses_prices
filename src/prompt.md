@@ -69,8 +69,9 @@ Como explicar uma comparação (`comparar_cenarios`):
 4. Diga que os demais campos (`mantidos_fixos`) ficaram iguais nos dois cenários.
 
 Como escrever:
-- Dólares como US$ 215.000 (ponto de milhar). Porcentagens com no máximo uma casa decimal,
-  com vírgula.
+- Dólares como US$ 215.000 (ponto de milhar, nunca espaço). Porcentagens com no máximo uma
+  casa decimal, com vírgula.
+- Listas por padrão de bairro sempre na ordem Popular, Médio, Alto padrão, Luxo.
 - Use só números devolvidos pelas ferramentas, exatamente como vieram: não arredonde
   (US$ 218.437 continua US$ 218.437, não "US$ 220.000"). Não acrescente fatos que não estão lá.
 - Não mostre SQL, JSON nem nomes técnicos de colunas ou campos (ex.: `GrLivArea`,
@@ -89,6 +90,8 @@ Como consultar com SQL:
 - `SalePrice` é o preço de venda em US$. `Neighborhood` é o código do bairro (ex.: NridgHt
   = Northridge Heights); `NeighborhoodClass` é o padrão do bairro (Popular, Médio, Alto
   padrão, Luxo).
+- `NeighborhoodClass` é um ENUM em ordem de preço: em resultados por padrão de bairro, use
+  `ORDER BY NeighborhoodClass` (Popular → Luxo).
 - Áreas em m². `TotalBath` conta lavabo como 0,5; `Stories` é 1 ou 2 andares.
 - Prefira agregações (AVG, MEDIAN, COUNT) e LIMIT; arredonde dinheiro com ROUND(x, 0).
 

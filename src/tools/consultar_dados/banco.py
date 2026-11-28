@@ -15,7 +15,7 @@ import duckdb
 import pandas as pd
 
 from config import ARQUIVO_SILVER
-from ml.features import ler_silver
+from ml.features import CLASSES_BAIRRO, COLUNA_CLASSE_BAIRRO, ler_silver
 from tools.prever_preco.tool import carregar_esquema
 
 TABELA = "casas"
@@ -40,12 +40,24 @@ def carregar_casas() -> pd.DataFrame:
     gratuito do Groq (8.000 tokens por minuto). O agente vê as características do modelo
     (lidas da gold), o bairro, o preço e as datas, o que basta para comparáveis e médias.
 
+    O padrão do bairro vira um ENUM do DuckDB em ordem de preço: ``ORDER BY NeighborhoodClass``
+    lista de Popular a Luxo, e não em ordem alfabética.
+
     Returns:
         As casas limpas (uma linha por venda).
     """
     casas = ler_silver(ARQUIVO_SILVER)
     caracteristicas = [c for c in carregar_esquema() if c not in COLUNAS_FIXAS]
-    return casas[["Id", *caracteristicas, "Neighborhood", "YearBuilt", "YrSold", "SalePrice"]]
+    casas = casas[["Id", *caracteristicas, "Neighborhood", "YearBuilt", "YrSold", "SalePrice"]]
+    if COLUNA_CLASSE_BAIRRO in casas:
+        casas = casas.assign(
+            **{
+                COLUNA_CLASSE_BAIRRO: pd.Categorical(
+                    casas[COLUNA_CLASSE_BAIRRO], categories=CLASSES_BAIRRO, ordered=True
+                )
+            }
+        )
+    return casas
 
 
 def validar_sql(sql: str) -> str:
@@ -112,7 +124,9 @@ class BancoSomenteLeitura:
             ConsultaNaoPermitida: Se a consulta não for de leitura.
             duckdb.Error: Se o SQL tiver erro de sintaxe ou de coluna.
         """
-        return self._executar(f"SELECT * FROM ({validar_sql(sql)}) LIMIT {LIMITE_LINHAS}")
+        resultado = self._executar(f"SELECT * FROM ({validar_sql(sql)}) LIMIT {LIMITE_LINHAS}")
+        categorias = resultado.select_dtypes("category").columns  # ENUM volta como texto
+        return resultado.astype(dict.fromkeys(categorias, "object"))
 
     def _executar(self, sql: str) -> pd.DataFrame:
         """Executa SQL já validado com a trava.
