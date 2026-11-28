@@ -37,7 +37,7 @@ def colunas_de_saida(prep) -> list[str]:
     """
     nomes: list[str] = []
     for nome, transformador, colunas in prep.transformers_:
-        if nome == "remainder":
+        if nome == "remainder" or len(colunas) == 0:  # sem colunas, o sklearn não treina
             continue
         if isinstance(transformador, OneHotEncoder):
             for coluna, categorias in zip(colunas, transformador.categories_, strict=True):
