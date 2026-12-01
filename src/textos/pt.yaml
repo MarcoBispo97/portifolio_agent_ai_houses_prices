@@ -1,0 +1,226 @@
+# Textos da interface em português (o idioma padrão). Toda chave daqui precisa existir no
+# en.yaml (o tests/test_i18n.py confere). {nome} é trocado pelo valor na hora de mostrar.
+
+app:
+  titulo_aba: Valora · avaliação de imóveis com IA
+  idioma: Idioma · Language
+  paginas:
+    assistente: Assistente
+    simulador: Simulador de preço
+    modelo: Modelo e EDA
+
+cartao:
+  rotulo: Preço de venda estimado
+  faixa: Provavelmente entre {minimo} e {maximo}
+  base: '{diferenca} em relação a uma casa típica de Ames ({base})'
+
+previsao:
+  aba_tabela: Tabela de contribuições
+  aba_entradas: Entradas usadas
+  caracteristica: Característica
+  valor: Valor
+  efeito_usd: Efeito (US$)
+  efeito_pct: Efeito (%)
+  legenda: >-
+    Os valores SHAP somam: casa típica + contribuições = preço previsto. Azul aumenta o
+    preço, vermelho diminui.
+  campo: Campo
+  origem: Origem
+  informado: informado
+  assumido: assumido (casas parecidas)
+  outras_features: Outras features ({n})
+  fora_da_faixa: >-
+    {rotulo} = {valor} está fora da faixa do treino ({minimo} a {maximo}): a estimativa é
+    menos confiável.
+  modelo_nao_treinado: '{arquivo} não encontrado: rode `python src/treinar.py`.'
+  casa_tipica: (casa típica)
+
+simulador:
+  titulo: Simulador de preço
+  subtitulo: >-
+    Mude qualquer característica: o modelo de ML recalcula o preço na hora e o SHAP mostra
+    quanto cada uma soma ou tira. Os campos começam na casa típica de Ames.
+  a_casa: A casa
+  modelo_info: 'Modelo: {modelo} · {n} características'
+  voltar: Voltar para a casa típica
+  faixa: 'Faixa nos dados: {minimo} a {maximo}'
+  bairros_do_padrao: Bairros {lista}
+
+assistente:
+  subtitulo: >-
+    Avaliação de imóveis com IA explicável. Descreva a casa como um comprador (área,
+    quartos, banheiros, vagas, estado, andares e padrão do bairro): o agente chama um modelo
+    de ML treinado com vendas reais e mostra, com SHAP, o que aumenta e o que diminui o preço.
+  base_de_dados: >-
+    Base de dados: {link} (Kaggle, download gratuito): 1.460 vendas de casas em Ames, Iowa
+    (EUA), de 2006 a 2010, em US$.
+  sem_chave: >-
+    O chat precisa da `GROQ_API_KEY`. Rodando local: coloque no arquivo `.env`. No Streamlit
+    Cloud: Settings → Secrets → `GROQ_API_KEY = "gsk_..."`. O simulador e a página do modelo
+    funcionam sem ela.
+  segredos_encontrados: 'Segredos encontrados no deploy: {nomes}. Nenhum é a GROQ_API_KEY.'
+  sem_segredos: 'Nenhum segredo no deploy: o campo Secrets está vazio ou não foi salvo.'
+  carregando: Carregando o modelo...
+  por_dentro: Por dentro
+  caracteristicas: As {n} características que o modelo usa
+  experimente: Experimente perguntar
+  exemplos:
+    - Quanto vale uma casa de 180 m², 3 quartos, 2 banheiros e 2 vagas num bairro de alto padrão?
+    - E se o bairro fosse popular?
+    - Um sobrado de 2 andares, 4 quartos, 3,5 banheiros, em ótimo estado, em Northridge Heights.
+    - Como você classificou os bairros em popular, médio, alto padrão e luxo?
+    - Qual modelo você usa e qual é a precisão dele?
+    - Qual é o preço mediano em cada padrão de bairro?
+  limpar: Limpar conversa
+  chat_input: Descreva uma casa ou pergunte sobre preços...
+  consultando: Consultando o modelo...
+  erro_ferramenta: Não consegui montar a chamada da ferramenta. Pode reformular?
+  erro_conexao: 'Não foi possível falar com o modelo: {erro}'
+  ferramentas: Ferramentas usadas ({n})
+  tool_ml: Modelo de ML + SHAP
+  tool_cenarios: Comparação de cenários
+  tool_sql: SQL nas vendas reais
+  tool_relatorio: Relatório do modelo
+  sem_sql: (sem SQL)
+  diferenca: 'Diferença: **{valor}** · mudou: {mudou}'
+  variacoes_legenda: As variações somam a diferença de preço. O resto ficou fixo.
+  antes: Antes
+  depois: Depois
+  variacao: Variação
+  cenario: 'Cenário {n}: {preco}'
+
+agente:
+  # Instrução extra ao LLM no idioma escolhido; vazia em português (o prompt já é em português).
+  idioma: ''
+  limite_diario: Atingi o limite diário de uso gratuito do modelo.
+  limite_minuto: Recebi muitas perguntas em pouco tempo (limite por minuto do modelo).
+  tente_de_novo: ' Tente de novo em {espera}.'
+  chave_comeca: começa
+  chave_nao_comeca: '**não** começa'
+  chave_recusada: >-
+    O Groq recusou a chave (401, chave inválida). A chave configurada {prefixo} com `gsk_` e
+    tem **{tamanho}** caracteres; uma chave do Groq começa com `gsk_` e tem {esperado}.
+    Confira em Settings → Secrets: só a chave entre as aspas, completa, e que ela não foi
+    apagada em console.groq.com/keys.
+
+ferramentas:
+  relatorios: 'relatórios de data/2_gold · assunto: {assunto}'
+
+graficos:
+  casa_tipica: Casa típica (base)
+  preco_previsto: Preço previsto
+  previsao_media: Previsão média do modelo
+  faixa: 'Faixa provável: {minimo} a {maximo}'
+  cascata: 'Por que esse preço: contribuições SHAP'
+  sem: Sem
+  rmsle_sobe: o RMSLE sobe
+  ablacao_eixo: aumento do RMSLE na CV ao tirar a característica
+  ablacao: Quanto cada característica faz falta
+  da_variancia: da variância
+  ate: até
+  acumulado: acumulado
+  variancia_eixo: '% da variância (linha = acumulada)'
+  variancia: 'PCA: variância explicada por componente'
+  peso_pc1: peso na PC1
+  pesos_pc1: O que forma a PC1 (padrão do bairro)
+  preco_mediano: preço mediano
+  vendas_no_treino: vendas no treino
+  clusters: Os 25 bairros agrupados pelo K-Means
+  grupo: Grupo
+  sql: '{valor} por {rotulo}'
+  move_o_preco: move o preço em
+  em_media: em média
+  importancia: 'O que pesa no preço: |SHAP| médio em % do preço'
+  real: Real
+  previsto: Previsto
+  preco_real: preço real
+  preco_previsto_eixo: preço previsto
+  previsto_vs_real: 'Casas de teste (nunca vistas no treino): previsto vs real'
+  casas: casas
+  distribuicao: 'Preços de venda: cauda longa à direita (o modelo aprende o log)'
+  mediana: mediana
+  vendas: vendas
+  preco_por_bairro: Preço mediano por bairro
+  eixo_pc1: 'PC1: padrão do bairro'
+  eixo_pc2: PC2
+  eixo_preco_m2: preço por m²
+
+modelo:
+  titulo: Modelo e EDA
+  subtitulo: >-
+    Como o modelo de preço foi construído: os dados do Kaggle, as 7 características do
+    comprador, o padrão do bairro com PCA + K-Means, o modelo do config.yaml e o erro em
+    casas nunca vistas.
+  sem_relatorios: 'Relatórios não encontrados: rode `python src/treinar.py`.'
+  metrica_modelo: Modelo
+  metrica_modelo_ajuda: Definido em treino.modelo no config.yaml
+  metrica_rmsle: RMSLE no teste
+  metrica_rmsle_ajuda: Métrica do Kaggle; menor é melhor
+  metrica_mae: Erro típico (MAE)
+  metrica_r2: R² em casas novas
+  metrica_usadas: Características usadas
+  usadas_valor: '{n} de {total}'
+  com_todas: RMSLE {valor} com todas
+  aba_eda: Análise exploratória
+  aba_caracteristicas: As {n} características
+  aba_bairros: Padrão do bairro (PCA + K-Means)
+  aba_modelo: O modelo
+  aba_teste: Teste
+  dados: >-
+    Dados: {link} (Kaggle), vendas de casas em Ames, Iowa, de 2006 a 2010. Análise completa
+    em `EDA/EDA_casas.ipynb` e `EDA/EDA_bairros.ipynb`.
+  distribuicao_legenda: >-
+    {total} vendas em Ames, Iowa, 2006-2010 (2 vendas parciais atípicas removidas). Mediana
+    {mediana}; assimetria {assimetria}, por isso o modelo aprende o log do preço.
+  agente_pede: 'O agente pede só o que um comprador sabe responder sobre a casa:'
+  ablacao_legenda: >-
+    Ablação: o erro de validação cruzada do modelo final sem cada característica (as outras
+    ficam). Mostra o que cada uma acrescenta além das outras: quartos, por exemplo, repetem
+    parte da informação da área útil.
+  importancia_legenda: '|SHAP| médio de cada característica no modelo final, em todas as casas.'
+  um_modelo: >-
+    Um modelo só, **{modelo}**, com os parâmetros de `treino.modelo` no `src/config.yaml`.
+    Para trocar um parâmetro, edite o config e rode `python src/treinar.py`.
+  parametro: Parâmetro
+  valor: Valor
+  rmsle_cv: RMSLE na validação cruzada
+  rmsle_cv_desvio: ± {desvio} entre os {folds} folds
+  rmsle_cv_ajuda: Só na parte de treino; menor é melhor.
+  erro_no_teste: '**Erro nas casas de teste**'
+  rmsle_kaggle: RMSLE (métrica do Kaggle)
+  metrica: Métrica
+  n_caracteristicas: '{n} características'
+  todas_features: Todas as features
+  teste_legenda: >-
+    {n_teste} casas separadas antes de qualquer escolha. Depois o modelo final foi
+    retreinado com todas as {n_casas} casas.
+  bairros_intro: >-
+    O usuário diz só o **padrão do bairro** (Popular, Médio, Alto padrão ou Luxo), e não um
+    dos 25 nomes. Cada bairro vira um perfil de 11 variáveis das casas de treino; o **PCA**
+    resume o perfil num eixo de padrão (PC1) e o **K-Means** agrupa os bairros. Mude os
+    controles e compare com a configuração usada pelo modelo.
+  variaveis_pca: Variáveis do perfil no PCA
+  onde_agrupa: Onde o K-Means agrupa
+  grupos_k: Grupos (k)
+  minimo_variaveis: Escolha pelo menos 2 variáveis para o PCA.
+  configuracao_do_modelo: Esta é a configuração usada pelo modelo (11 variáveis, PC1 + preço, k = 4).
+  variancia_pc1: Variância na PC1
+  variancia_pc1_ajuda: Quanto do perfil dos bairros a 1ª componente do PCA resume sozinha.
+  silhueta: Silhueta
+  silhueta_ajuda: 'De -1 a 1: quão separados os grupos ficam (maior = mais separados).'
+  vs_modelo: '{delta} vs. modelo'
+  r2_classe: R² da classe
+  r2_classe_ajuda: >-
+    Quanto da variação do log do preço, nas casas de treino, o grupo explica sozinho.
+  inercia: Inércia
+  inercia_ajuda: Menor = grupos mais compactos.
+  padrao: Padrão
+  grupo: Grupo
+  bairros: Bairros
+  vendas: Vendas
+  preco_mediano: Preço mediano
+  quais: Quais
+  bairros_legenda: >-
+    Só as casas de treino (a mesma divisão do treino do modelo). Tamanho do ponto = vendas no
+    bairro. O modelo usa a configuração padrão; os controles servem para explorar, e não
+    mudam o modelo. Passo a passo em `EDA/EDA_bairros.ipynb`.

@@ -1,11 +1,12 @@
 """Interface Streamlit da Valora: roteador das páginas.
 
-Aqui fica só o que vale para todas as páginas (configuração, estilo glass e ``.env``).
+Aqui fica só o que vale para todas as páginas (configuração, estilo glass, ``.env`` e o
+seletor de idioma PT | EN, com os textos em ``src/textos/``).
 Cada página é um script em ``src/paginas/``:
 
 * ``assistente.py``: chat com o agente de IA (LLM + modelo de ML + SHAP);
 * ``simulador.py``: as 7 características do comprador num formulário, sem LLM;
-* ``modelo.py``: EDA, ablação, PCA + K-Means dos bairros, comparação de modelos e teste.
+* ``modelo.py``: EDA, ablação, PCA + K-Means dos bairros, o modelo e o teste.
 
 Rodar a partir da raiz do projeto:
     streamlit run src/app.py
@@ -19,6 +20,8 @@ from pathlib import Path
 
 import streamlit as st
 from dotenv import dotenv_values
+
+from i18n import CHAVE_SESSAO, IDIOMAS, PADRAO, t
 
 PASTA_SRC = Path(__file__).parent
 ESTILO = PASTA_SRC / "assets" / "estilo.css"
@@ -81,16 +84,31 @@ def carregar_segredos() -> None:
 
 
 carregar_segredos()
-st.set_page_config(page_title="Valora · avaliação de imóveis com IA", page_icon="🏠", layout="wide")
+# Idioma antes de qualquer texto: o valor fica em st.session_state["lang"] e na URL (?lang=en).
+st.sidebar.segmented_control(
+    t("app.idioma"),
+    list(IDIOMAS),
+    format_func=str.upper,
+    default=PADRAO,
+    required=True,
+    key=CHAVE_SESSAO,
+    bind="query-params",
+)
+st.set_page_config(page_title=t("app.titulo_aba"), page_icon="🏠", layout="wide")
 st.markdown(f"<style>{ESTILO.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
 pagina = st.navigation(
     [
         st.Page(
-            PASTA_SRC / "paginas" / "assistente.py", title="Assistente", icon="💬", default=True
+            PASTA_SRC / "paginas" / "assistente.py",
+            title=t("app.paginas.assistente"),
+            icon="💬",
+            default=True,
         ),
-        st.Page(PASTA_SRC / "paginas" / "simulador.py", title="Simulador de preço", icon="🏠"),
-        st.Page(PASTA_SRC / "paginas" / "modelo.py", title="Modelo e EDA", icon="📊"),
+        st.Page(
+            PASTA_SRC / "paginas" / "simulador.py", title=t("app.paginas.simulador"), icon="🏠"
+        ),
+        st.Page(PASTA_SRC / "paginas" / "modelo.py", title=t("app.paginas.modelo"), icon="📊"),
     ]
 )
 pagina.run()

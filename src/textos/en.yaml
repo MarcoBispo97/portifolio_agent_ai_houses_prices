@@ -1,0 +1,270 @@
+# Interface texts in English. Every key in pt.yaml must exist here (tests/test_i18n.py
+# checks). The last sections (rotulos, valores, perfil, espacos) translate what comes from the
+# Portuguese code; the internal values do not change (the model still receives "Luxo").
+
+app:
+  titulo_aba: Valora · AI home valuation
+  idioma: Idioma · Language
+  paginas:
+    assistente: Assistant
+    simulador: Price simulator
+    modelo: Model & EDA
+
+cartao:
+  rotulo: Estimated sale price
+  faixa: Likely between {minimo} and {maximo}
+  base: '{diferenca} compared with a typical Ames house ({base})'
+
+previsao:
+  aba_tabela: Contributions table
+  aba_entradas: Inputs used
+  caracteristica: Feature
+  valor: Value
+  efeito_usd: Effect ($)
+  efeito_pct: Effect (%)
+  legenda: >-
+    The SHAP values add up: typical house + contributions = predicted price. Blue raises the
+    price, red lowers it.
+  campo: Field
+  origem: Source
+  informado: provided
+  assumido: assumed (similar houses)
+  outras_features: Other features ({n})
+  fora_da_faixa: >-
+    {rotulo} = {valor} is outside the training range ({minimo} to {maximo}): the estimate is
+    less reliable.
+  modelo_nao_treinado: '{arquivo} not found: run `python src/treinar.py`.'
+  casa_tipica: (typical house)
+
+simulador:
+  titulo: Price simulator
+  subtitulo: >-
+    Change any feature: the ML model recalculates the price instantly and SHAP shows how much
+    each one adds or takes away. The fields start at the typical Ames house.
+  a_casa: The house
+  modelo_info: 'Model: {modelo} · {n} features'
+  voltar: Back to the typical house
+  faixa: 'Range in the data: {minimo} to {maximo}'
+  bairros_do_padrao: 'Neighborhoods: {lista}'
+
+assistente:
+  subtitulo: >-
+    Home valuation with explainable AI. Describe the house as a buyer would (area, bedrooms,
+    bathrooms, garage spaces, condition, stories and neighborhood tier): the agent calls an ML
+    model trained on real sales and shows, with SHAP, what raises and what lowers the price.
+  base_de_dados: >-
+    Dataset: {link} (Kaggle, free download): 1,460 home sales in Ames, Iowa (USA), from 2006
+    to 2010, in US$.
+  sem_chave: >-
+    The chat needs the `GROQ_API_KEY`. Running locally: put it in the `.env` file. On
+    Streamlit Cloud: Settings → Secrets → `GROQ_API_KEY = "gsk_..."`. The simulator and the
+    model page work without it.
+  segredos_encontrados: 'Secrets found in the deploy: {nomes}. None of them is GROQ_API_KEY.'
+  sem_segredos: 'No secrets in the deploy: the Secrets field is empty or was not saved.'
+  carregando: Loading the model...
+  por_dentro: Under the hood
+  caracteristicas: The {n} features the model uses
+  experimente: Try asking
+  exemplos:
+    - How much is a 180 m² house with 3 bedrooms, 2 bathrooms and 2 garage spaces in an upscale neighborhood?
+    - What if the neighborhood were budget?
+    - A 2-story house, 4 bedrooms, 3.5 bathrooms, in great condition, in Northridge Heights.
+    - How did you classify the neighborhoods into budget, mid-range, upscale and luxury?
+    - Which model do you use and how accurate is it?
+    - What is the median price for each neighborhood tier?
+  limpar: Clear chat
+  chat_input: Describe a house or ask about prices...
+  consultando: Asking the model...
+  erro_ferramenta: I couldn't build the tool call. Could you rephrase?
+  erro_conexao: 'Could not reach the model: {erro}'
+  ferramentas: Tools used ({n})
+  tool_ml: ML model + SHAP
+  tool_cenarios: Scenario comparison
+  tool_sql: SQL on real sales
+  tool_relatorio: Model report
+  sem_sql: (no SQL)
+  diferenca: 'Difference: **{valor}** · changed: {mudou}'
+  variacoes_legenda: The changes add up to the price difference. Everything else stayed fixed.
+  antes: Before
+  depois: After
+  variacao: Change
+  cenario: 'Scenario {n}: {preco}'
+
+agente:
+  idioma: >-
+    IDIOMA: o usuário escolheu inglês no app. Responda sempre em inglês (en-US), mesmo que as
+    ferramentas devolvam textos em português, e escreva valores em dólares como $28,319. Nas
+    ferramentas, continue usando os valores aceitos em português: padrão do bairro Popular
+    (budget), Médio (mid-range), Alto padrão (upscale) e Luxo (luxury). Na resposta, chame os
+    padrões de bairro pelos nomes em inglês.
+  limite_diario: I hit the model's daily free usage limit.
+  limite_minuto: I got too many questions in a short time (the model's per-minute limit).
+  tente_de_novo: ' Try again in {espera}.'
+  chave_comeca: starts
+  chave_nao_comeca: '**does not** start'
+  chave_recusada: >-
+    Groq rejected the key (401, invalid key). The configured key {prefixo} with `gsk_` and has
+    **{tamanho}** characters; a Groq key starts with `gsk_` and has {esperado}. Check Settings
+    → Secrets: only the key inside the quotes, complete, and that it was not deleted at
+    console.groq.com/keys.
+
+ferramentas:
+  relatorios: 'reports from data/2_gold · topic: {assunto}'
+
+graficos:
+  casa_tipica: Typical house (base)
+  preco_previsto: Predicted price
+  previsao_media: Model's average prediction
+  faixa: 'Likely range: {minimo} to {maximo}'
+  cascata: 'Why this price: SHAP contributions'
+  sem: Without
+  rmsle_sobe: the RMSLE rises
+  ablacao_eixo: increase in CV RMSLE when the feature is removed
+  ablacao: How much each feature is missed
+  da_variancia: of the variance
+  ate: up to
+  acumulado: cumulative
+  variancia_eixo: '% of variance (line = cumulative)'
+  variancia: 'PCA: variance explained per component'
+  peso_pc1: weight on PC1
+  pesos_pc1: What makes up PC1 (neighborhood tier)
+  preco_mediano: median price
+  vendas_no_treino: sales in training
+  clusters: The 25 neighborhoods grouped by K-Means
+  grupo: Group
+  sql: '{valor} by {rotulo}'
+  move_o_preco: moves the price by
+  em_media: on average
+  importancia: 'What drives the price: mean |SHAP| as % of the price'
+  real: Actual
+  previsto: Predicted
+  preco_real: actual price
+  preco_previsto_eixo: predicted price
+  previsto_vs_real: 'Test houses (never seen in training): predicted vs actual'
+  casas: houses
+  distribuicao: 'Sale prices: long right tail (the model learns the log)'
+  mediana: median
+  vendas: sales
+  preco_por_bairro: Median price by neighborhood
+  eixo_pc1: 'PC1: neighborhood tier'
+  eixo_pc2: PC2
+  eixo_preco_m2: price per m²
+
+modelo:
+  titulo: Model & EDA
+  subtitulo: >-
+    How the price model was built: the Kaggle data, the buyer's 7 features, the neighborhood
+    tier with PCA + K-Means, the model from config.yaml and the error on houses never seen.
+  sem_relatorios: 'Reports not found: run `python src/treinar.py`.'
+  metrica_modelo: Model
+  metrica_modelo_ajuda: Set in treino.modelo in config.yaml
+  metrica_rmsle: Test RMSLE
+  metrica_rmsle_ajuda: Kaggle's metric; lower is better
+  metrica_mae: Typical error (MAE)
+  metrica_r2: R² on new houses
+  metrica_usadas: Features used
+  usadas_valor: '{n} of {total}'
+  com_todas: RMSLE {valor} with all
+  aba_eda: Exploratory analysis
+  aba_caracteristicas: The {n} features
+  aba_bairros: Neighborhood tier (PCA + K-Means)
+  aba_modelo: The model
+  aba_teste: Test
+  dados: >-
+    Data: {link} (Kaggle), home sales in Ames, Iowa, from 2006 to 2010. Full analysis in
+    `EDA/EDA_casas.ipynb` and `EDA/EDA_bairros.ipynb` (in Portuguese).
+  distribuicao_legenda: >-
+    {total} sales in Ames, Iowa, 2006-2010 (2 atypical partial sales removed). Median
+    {mediana}; skewness {assimetria}, which is why the model learns the log of the price.
+  agente_pede: 'The agent only asks what a buyer can answer about the house:'
+  ablacao_legenda: >-
+    Ablation: the cross-validation error of the final model without each feature (the others
+    stay). It shows what each one adds beyond the others: bedrooms, for example, repeat part
+    of the information in the living area.
+  importancia_legenda: Mean |SHAP| of each feature in the final model, across all houses.
+  um_modelo: >-
+    A single model, **{modelo}**, with the parameters from `treino.modelo` in
+    `src/config.yaml`. To change a parameter, edit the config and run `python src/treinar.py`.
+  parametro: Parameter
+  valor: Value
+  rmsle_cv: Cross-validation RMSLE
+  rmsle_cv_desvio: ± {desvio} across the {folds} folds
+  rmsle_cv_ajuda: Training split only; lower is better.
+  erro_no_teste: '**Error on the test houses**'
+  rmsle_kaggle: RMSLE (Kaggle's metric)
+  metrica: Metric
+  n_caracteristicas: '{n} features'
+  todas_features: All features
+  teste_legenda: >-
+    {n_teste} houses set aside before any choice. Then the final model was retrained on all
+    {n_casas} houses.
+  bairros_intro: >-
+    The user only gives the **neighborhood tier** (Budget, Mid-range, Upscale or Luxury), not
+    one of the 25 names. Each neighborhood becomes a profile of 11 variables from the training
+    houses; **PCA** summarizes the profile on a tier axis (PC1) and **K-Means** groups the
+    neighborhoods. Change the controls and compare with the setup used by the model.
+  variaveis_pca: Profile variables in the PCA
+  onde_agrupa: Where K-Means groups
+  grupos_k: Groups (k)
+  minimo_variaveis: Choose at least 2 variables for the PCA.
+  configuracao_do_modelo: This is the setup used by the model (11 variables, PC1 + price, k = 4).
+  variancia_pc1: Variance in PC1
+  variancia_pc1_ajuda: How much of the neighborhood profile the 1st PCA component summarizes alone.
+  silhueta: Silhouette
+  silhueta_ajuda: 'From -1 to 1: how separated the groups are (higher = more separated).'
+  vs_modelo: '{delta} vs. model'
+  r2_classe: Class R²
+  r2_classe_ajuda: >-
+    How much of the variation in log price, in the training houses, the group explains alone.
+  inercia: Inertia
+  inercia_ajuda: Lower = more compact groups.
+  padrao: Tier
+  grupo: Group
+  bairros: Neighborhoods
+  vendas: Sales
+  preco_mediano: Median price
+  quais: Which
+  bairros_legenda: >-
+    Training houses only (the same split as the model's training). Point size = sales in the
+    neighborhood. The model uses the default setup; the controls are for exploring and do not
+    change the model. Step by step in `EDA/EDA_bairros.ipynb` (in Portuguese).
+
+# Só em inglês: traduzem o que vem do código em português.
+rotulos:
+  GrLivArea: Living area (m²)
+  BedroomAbvGr: Bedrooms
+  TotalBath: Bathrooms (half bath = 0.5)
+  GarageCars: Garage spaces
+  OverallCond: Condition (1-10)
+  Stories: Stories
+  NeighborhoodClass: Neighborhood tier
+  OverallQual: Overall quality (1-10)
+  TotalSF: Total area with basement (m²)
+  LotArea: Lot area (m²)
+  YearBuilt: Year built
+  Neighborhood: Neighborhood
+
+valores:
+  NeighborhoodClass:
+    Popular: Budget
+    Médio: Mid-range
+    Alto padrão: Upscale
+    Luxo: Luxury
+
+perfil:
+  preco_mediano: Median price
+  preco_m2_mediano: Price per m²
+  qualidade: Overall quality
+  ano_construcao: Year built
+  area_util: Living area
+  terreno: Lot
+  vagas: Garage spaces
+  banheiros: Bathrooms
+  conservacao: Condition
+  cozinha: Kitchen rating
+  acabamento_externo: Exterior finish
+
+espacos:
+  pc1_preco: PC1 + median price (used by the model)
+  pc1_pc2: PC1 + PC2 (PCA only)
+  so_preco: Price + price per m² (no PCA)
