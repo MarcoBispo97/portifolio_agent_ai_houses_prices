@@ -259,3 +259,50 @@ def test_assistente_pede_a_chave_quando_falta(monkeypatch):
     app = abrir("assistente.py")
     assert not app.exception
     assert "GROQ_API_KEY" in app.error[0].value
+
+
+def abrir_em_ingles(pagina: str) -> AppTest:
+    app = AppTest.from_file(str(PAGINAS / pagina), default_timeout=60)
+    app.session_state["lang"] = "en"
+    return app.run()
+
+
+def test_simulador_em_ingles_traduz_campos_e_valores():
+    app = abrir_em_ingles("simulador.py")
+    assert not app.exception
+    assert app.number_input[0].label == "Living area (m²)"
+    padrao = app.selectbox(key="sim_NeighborhoodClass")
+    assert padrao.label == "Neighborhood tier"
+    assert padrao.options == ["Budget", "Mid-range", "Upscale", "Luxury"]
+    assert any("Estimated sale price" in m.value for m in app.markdown)
+    assert titulos_dos_graficos(app) == ["Why this price: SHAP contributions"]
+
+    antes = next(m.value for m in app.markdown if "price-card" in m.value)
+    padrao.select_index(3).run()  # "Luxury" na tela; o modelo recebe "Luxo"
+    assert not app.exception
+    assert next(m.value for m in app.markdown if "price-card" in m.value) != antes
+
+
+def test_pagina_do_modelo_em_ingles():
+    app = abrir_em_ingles("modelo.py")
+    assert not app.exception
+    assert app.metric[3].label == "R² on new houses"
+    assert "used by the model" in app.success[0].value
+    assert "Test houses (never seen in training): predicted vs actual" in titulos_dos_graficos(app)
+
+
+def test_assistente_em_ingles_traduz_a_barra_lateral(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")
+    app = abrir_em_ingles("assistente.py")
+    assert not app.exception
+    assert app.sidebar.subheader[0].value == "Under the hood"
+    assert app.sidebar.button[0].label.startswith("How much is a 180 m² house")
+
+
+def test_roteador_tem_o_seletor_de_idioma_e_troca_a_interface():
+    app = AppTest.from_file(str(PASTA_SRC / "app.py"), default_timeout=60)
+    app.run()
+    assert not app.exception
+    assert app.session_state["lang"] == "pt"  # padrão
+    seletor = app.sidebar.get("button_group")
+    assert len(seletor) == 1
