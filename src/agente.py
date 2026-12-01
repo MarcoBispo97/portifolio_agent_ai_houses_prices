@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from groq import BadRequestError, Groq
 
 from config import CONFIG, PASTA_SRC
+from i18n import PADRAO, TEXTOS, t
 from tools import TOOLS, Recursos
 
 MODELO_PADRAO = CONFIG["modelo"]["nome"]
@@ -46,7 +47,7 @@ class Resposta:
 
 
 def explicar_limite(erro: Exception) -> str:
-    """Explica em português qual limite do plano gratuito do Groq estourou e quando voltar.
+    """Explica, no idioma da tela, qual limite do plano gratuito do Groq estourou e quando voltar.
 
     A mensagem do Groq diz se o limite é por minuto ou por dia e o tempo de espera,
     ex.: ``"... tokens per day (TPD): Limit 200000 ... Please try again in 11m45.456s"``.
@@ -59,10 +60,12 @@ def explicar_limite(erro: Exception) -> str:
     """
     texto = str(erro)
     espera = re.search(r"try again in ([\dhm.]+s)", texto)
-    quando = " Tente de novo em " + re.sub(r"\.\d+", "", espera.group(1)) + "." if espera else ""
+    quando = (
+        t("agente.tente_de_novo", espera=re.sub(r"\.\d+", "", espera.group(1))) if espera else ""
+    )
     if "per day" in texto:
-        return "Atingi o limite diário de uso gratuito do modelo." + quando
-    return "Recebi muitas perguntas em pouco tempo (limite por minuto do modelo)." + quando
+        return t("agente.limite_diario") + quando
+    return t("agente.limite_minuto") + quando
 
 
 TAMANHO_CHAVE_GROQ = 56  # "gsk_" + 52 caracteres
@@ -80,12 +83,9 @@ def explicar_chave_recusada(chave: str) -> str:
     Returns:
         Mensagem para o chat.
     """
-    prefixo = "começa" if chave.startswith("gsk_") else "**não** começa"
-    return (
-        "O Groq recusou a chave (401, chave inválida). A chave configurada "
-        f"{prefixo} com `gsk_` e tem **{len(chave)}** caracteres; uma chave do Groq começa "
-        f"com `gsk_` e tem {TAMANHO_CHAVE_GROQ}. Confira em Settings → Secrets: só a chave "
-        "entre as aspas, completa, e que ela não foi apagada em console.groq.com/keys."
+    prefixo = t("agente.chave_comeca" if chave.startswith("gsk_") else "agente.chave_nao_comeca")
+    return t(
+        "agente.chave_recusada", prefixo=prefixo, tamanho=len(chave), esperado=TAMANHO_CHAVE_GROQ
     )
 
 
@@ -116,18 +116,24 @@ class AgenteCasas:
         prompt = ARQUIVO_PROMPT.read_text(encoding="utf-8")
         self.prompt_sistema = prompt.replace("{esquema}", recursos.banco.esquema())
 
-    def responder(self, pergunta: str, historico: list[dict] | None = None) -> Resposta:
+    def responder(
+        self, pergunta: str, historico: list[dict] | None = None, idioma: str = PADRAO
+    ) -> Resposta:
         """Responde a pergunta usando as tools quantas vezes for preciso.
 
         Args:
             pergunta: Pergunta do usuário em linguagem natural.
             historico: Mensagens anteriores ``{"role", "content"}`` da conversa.
+            idioma: Idioma da tela (``"pt"`` ou ``"en"``); fora do português, uma instrução
+                extra pede a resposta nesse idioma.
 
         Returns:
             Texto da resposta e lista de ferramentas usadas.
         """
+        instrucao = TEXTOS[idioma].get("agente.idioma")
         mensagens = [
             {"role": "system", "content": self.prompt_sistema},
+            *([{"role": "system", "content": instrucao}] if instrucao else []),
             *(historico or []),
             {"role": "user", "content": pergunta},
         ]
