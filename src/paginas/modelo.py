@@ -1,4 +1,4 @@
-"""Página "Modelo e EDA": dados, características, padrão do bairro, modelos e teste.
+"""Página "Modelo e EDA": dados, características, padrão do bairro, o modelo e o teste.
 
 O padrão do bairro tem PCA + K-Means interativo. Tudo vem dos relatórios da gold gravados
 pelo ``src/treinar.py`` e da tabela da silver; não precisa de LLM.
@@ -9,7 +9,7 @@ import streamlit as st
 
 import graficos
 from componentes import titulo
-from config import ARQUIVO_SILVER, PASTA_GOLD
+from config import ARQUIVO_SILVER, CONFIG, PASTA_GOLD
 from graficos import dolar
 from ml.bairros import (
     ESPACO_PADRAO,
@@ -167,8 +167,8 @@ def aba_padrao_do_bairro() -> None:
 titulo(
     "Modelo e EDA",
     "Como o modelo de preço foi construído: os dados do Kaggle, as 7 características do "
-    "comprador, o padrão do bairro com PCA + K-Means, 8 modelos + blends comparados e o erro "
-    "em casas nunca vistas.",
+    "comprador, o padrão do bairro com PCA + K-Means, o modelo do config.yaml e o erro em "
+    "casas nunca vistas.",
 )
 
 try:
@@ -183,12 +183,7 @@ casas = obter_banco().casas
 n_entradas = len(metricas["entradas"])
 
 blocos = st.columns(5)
-nome = metricas["nome_modelo"]
-if nome.startswith("Blend("):  # "Blend(Ridge+XGBoost)" não cabe no bloco: membros vão no delta
-    membros = nome.removeprefix("Blend(").removesuffix(")").replace("+", " + ")
-    blocos[0].metric("Melhor modelo", "Blend", membros, delta_color="off", delta_arrow="off")
-else:
-    blocos[0].metric("Melhor modelo", nome)
+blocos[0].metric("Modelo", metricas["nome_modelo"], help="Definido em treino.modelo no config.yaml")
 blocos[1].metric("RMSLE no teste", numero(teste["rmsle"]), help="Métrica do Kaggle; menor é melhor")
 blocos[2].metric(
     "Erro típico (MAE)",
@@ -211,7 +206,7 @@ aba_eda, aba_caracteristicas, aba_bairros, aba_modelos, aba_teste = st.tabs(
         "Análise exploratória",
         f"As {n_entradas} características",
         "Padrão do bairro (PCA + K-Means)",
-        "Comparação de modelos",
+        "O modelo",
         "Teste",
     ]
 )
@@ -256,26 +251,26 @@ with aba_bairros:
     aba_padrao_do_bairro()
 
 with aba_modelos:
-    esquerda, direita = st.columns(2)
-    with esquerda, st.container(border=True):
-        st.plotly_chart(
-            graficos.comparacao_modelos(
-                relatorios["comparacao"],
-                f"Com as {n_entradas} características: RMSLE na CV (menor = melhor)",
-            ),
-            width="stretch",
-        )
-    with direita, st.container(border=True):
-        st.plotly_chart(
-            graficos.comparacao_modelos(
-                relatorios["comparacao_todas"], "Referência com todas as features"
-            ),
-            width="stretch",
-        )
-    st.caption(
-        "Mesmos 5 folds para todos os modelos, só na parte de treino. A regularização dos "
-        "lineares foi ajustada por grid search; os blends fazem a média das previsões dos "
-        "melhores no espaço do log. Barras de erro = desvio-padrão entre os folds."
+    st.markdown(
+        f"Um modelo só, **{metricas['nome_modelo']}**, com os parâmetros de `treino.modelo` "
+        "no `src/config.yaml` (sem comparação nem blend). Para trocar um parâmetro, edite o "
+        "config e rode `python src/treinar.py`."
+    )
+    parametros = pd.DataFrame(
+        {
+            "Parâmetro": list(metricas["parametros"]),
+            "Valor": map(str, metricas["parametros"].values()),
+        }
+    )
+    esquerda, direita = st.columns([2, 3])
+    esquerda.dataframe(parametros, hide_index=True, width="stretch")
+    direita.metric(
+        "RMSLE na validação cruzada",
+        numero(metricas["cv_rmse"]),
+        f"± {numero(metricas['cv_desvio'])} entre os {CONFIG['treino']['folds_cv']} folds",
+        delta_color="off",
+        delta_arrow="off",
+        help="Só na parte de treino; menor é melhor.",
     )
 
 with aba_teste:

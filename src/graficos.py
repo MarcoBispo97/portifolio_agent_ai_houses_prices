@@ -136,36 +136,6 @@ def cascata_shap(previsao: Previsao) -> go.Figure:
     return _visual(fig, "Por que esse preço: contribuições SHAP", altura=110 + 42 * len(nomes))
 
 
-def comparacao_modelos(comparacao: pd.DataFrame, titulo: str) -> go.Figure:
-    """Erro de validação cruzada de cada modelo, com o vencedor em destaque.
-
-    Args:
-        comparacao: ``comparacao_modelos.csv`` (ou a versão com todas as features).
-        titulo: Título do gráfico.
-
-    Returns:
-        Barras horizontais, melhor no topo.
-    """
-    dados = comparacao.sort_values("cv_rmse", ascending=False)
-    melhor = comparacao["cv_rmse"].idxmin()
-    cores = [AZUL_KAGGLE if i == melhor else NEUTRO for i in dados.index]
-    fig = go.Figure(
-        go.Bar(
-            x=dados["cv_rmse"],
-            y=dados["modelo"],
-            orientation="h",
-            marker={"color": cores, "cornerradius": 4},
-            error_x={"type": "data", "array": dados["cv_desvio"], "color": TEXTO_SUAVE, "width": 3},
-            text=dados["cv_rmse"].map(lambda v: f"{v:.4f}".replace(".", ",")),
-            textposition="outside",
-            textfont={"color": TEXTO},
-            hovertemplate="<b>%{y}</b><br>RMSLE na CV %{x:.4f}<extra></extra>",
-        )
-    )
-    fig.update_xaxes(range=[dados["cv_rmse"].min() * 0.9, dados["cv_rmse"].max() * 1.12])
-    return _visual(fig, titulo, altura=460)
-
-
 def ablacao(tabela: pd.DataFrame) -> go.Figure:
     """Quanto o erro de CV sobe sem cada característica do comprador.
 
