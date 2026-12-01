@@ -16,6 +16,8 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.colors import sample_colorscale
 
+from i18n import moeda, numero, separadores, t
+from ml.features import CLASSES_BAIRRO, COLUNA_CLASSE_BAIRRO, nome_do_valor, rotulo
 from ml.preditor import Previsao
 
 AZUL_KAGGLE = "#20BEFF"
@@ -28,7 +30,7 @@ GRADE = "rgba(255, 255, 255, 0.08)"
 
 
 def dolar(valor: float, sinal: bool = False) -> str:
-    """Formata dólares no padrão brasileiro: ``US$ 215.000`` ou ``+US$ 32.400``.
+    """Formata dólares no idioma da tela: ``US$ 215.000`` (ou ``$215,000``), ``+US$ 32.400``.
 
     Args:
         valor: Valor em dólares.
@@ -37,14 +39,14 @@ def dolar(valor: float, sinal: bool = False) -> str:
     Returns:
         Texto formatado.
     """
-    texto = f"US$ {abs(valor):,.0f}".replace(",", ".")
+    texto = moeda() + numero(abs(valor))
     if sinal:
         return ("+" if valor >= 0 else "−") + texto
     return texto if valor >= 0 else "−" + texto
 
 
 def pct(valor: float) -> str:
-    """Formata porcentagem com sinal e vírgula: ``+18,2%``.
+    """Formata porcentagem com sinal no idioma da tela: ``+18,2%`` (ou ``+18.2%``).
 
     Args:
         valor: Porcentagem (18.2 = 18,2%).
@@ -52,7 +54,7 @@ def pct(valor: float) -> str:
     Returns:
         Texto formatado.
     """
-    return f"{valor:+.1f}%".replace(".", ",")
+    return ("+" if valor >= 0 else "-") + numero(abs(valor), 1) + "%"
 
 
 def _visual(fig: go.Figure, titulo: str, altura: int = 380, **kwargs) -> go.Figure:
@@ -76,7 +78,7 @@ def _visual(fig: go.Figure, titulo: str, altura: int = 380, **kwargs) -> go.Figu
         margin={"l": 10, "r": 20, "t": 50, "b": 10},
         hoverlabel={"bgcolor": "#111a2e", "bordercolor": AZUL_KAGGLE, "font": {"color": TEXTO}},
         showlegend=False,
-        separators=",.",
+        separators=separadores(),
         **kwargs,
     )
     fig.update_xaxes(gridcolor=GRADE, zeroline=False, linecolor=GRADE)
@@ -95,9 +97,9 @@ def cascata_shap(previsao: Previsao) -> go.Figure:
     """
     passos = list(reversed(previsao.contribuicoes))  # maior efeito logo acima do total
     nomes = [
-        "Casa típica (base)",
+        t("graficos.casa_tipica"),
         *[f"{c['rotulo']} = {c['valor']}" if c["valor"] else c["rotulo"] for c in passos],
-        "Preço previsto",
+        t("graficos.preco_previsto"),
     ]
     valores = [previsao.preco_base, *[c["efeito_usd"] for c in passos], 0]
     textos = [
@@ -106,9 +108,9 @@ def cascata_shap(previsao: Previsao) -> go.Figure:
         dolar(previsao.preco),
     ]
     dicas = [
-        "Previsão média do modelo",
+        t("graficos.previsao_media"),
         *[f"{dolar(c['efeito_usd'], True)} ({pct(c['efeito_pct'])})" for c in passos],
-        f"Faixa provável: {dolar(previsao.minimo)} a {dolar(previsao.maximo)}",
+        t("graficos.faixa", minimo=dolar(previsao.minimo), maximo=dolar(previsao.maximo)),
     ]
     fig = go.Figure(
         go.Waterfall(
@@ -130,10 +132,10 @@ def cascata_shap(previsao: Previsao) -> go.Figure:
     menor = min(previsao.preco_base, previsao.preco) * 0.55
     fig.update_xaxes(
         range=[menor, max(previsao.preco_base, previsao.preco) * 1.3],
-        tickprefix="US$ ",
+        tickprefix=moeda(),
         tickformat=",.0f",
     )
-    return _visual(fig, "Por que esse preço: contribuições SHAP", altura=110 + 42 * len(nomes))
+    return _visual(fig, t("graficos.cascata"), altura=110 + 42 * len(nomes))
 
 
 def ablacao(tabela: pd.DataFrame) -> go.Figure:
@@ -149,20 +151,21 @@ def ablacao(tabela: pd.DataFrame) -> go.Figure:
     fig = go.Figure(
         go.Bar(
             x=dados["aumento_do_erro"],
-            y=dados["rotulo"],
+            y=dados["caracteristica"].map(rotulo),
             orientation="h",
             marker={"color": AZUL_KAGGLE, "cornerradius": 4},
-            text=dados["aumento_do_erro"].map(lambda v: f"+{v:.3f}".replace(".", ",")),
+            text=dados["aumento_do_erro"].map(lambda v: "+" + numero(v, 3)),
             textposition="outside",
             textfont={"color": TEXTO},
-            hovertemplate="<b>Sem %{y}</b><br>o RMSLE sobe %{x:.4f}<extra></extra>",
+            hovertemplate=f"<b>{t('graficos.sem')} %{{y}}</b><br>{t('graficos.rmsle_sobe')} "
+            "%{x:.4f}<extra></extra>",
         )
     )
     fig.update_xaxes(
-        title="aumento do RMSLE na CV ao tirar a característica",
+        title=t("graficos.ablacao_eixo"),
         range=[min(0, dados["aumento_do_erro"].min()), dados["aumento_do_erro"].max() * 1.2],
     )
-    return _visual(fig, "Quanto cada característica faz falta", altura=420)
+    return _visual(fig, t("graficos.ablacao"), altura=420)
 
 
 def tons_ordenados(n: int) -> list[str]:
@@ -197,7 +200,8 @@ def variancia_pca(pca) -> go.Figure:
             text=[f"{v:.0f}%" for v in variancia],
             textposition="outside",
             textfont={"color": TEXTO},
-            hovertemplate="<b>%{x}</b><br>%{y:.1f}% da variância<extra></extra>",
+            hovertemplate=f"<b>%{{x}}</b><br>%{{y:.1f}}% {t('graficos.da_variancia')}"
+            "<extra></extra>",
         )
     )
     fig.add_trace(
@@ -207,11 +211,12 @@ def variancia_pca(pca) -> go.Figure:
             mode="lines+markers",
             line={"color": TEXTO_SUAVE, "width": 2},
             marker={"size": 8},
-            hovertemplate="até %{x}: %{y:.1f}% acumulado<extra></extra>",
+            hovertemplate=f"{t('graficos.ate')} %{{x}}: %{{y:.1f}}% {t('graficos.acumulado')}"
+            "<extra></extra>",
         )
     )
-    fig.update_yaxes(title="% da variância (linha = acumulada)", range=[0, 108])
-    return _visual(fig, "PCA: variância explicada por componente", altura=380)
+    fig.update_yaxes(title=t("graficos.variancia_eixo"), range=[0, 108])
+    return _visual(fig, t("graficos.variancia"), altura=380)
 
 
 def pesos_pc1(pca, rotulos: list[str]) -> go.Figure:
@@ -231,11 +236,11 @@ def pesos_pc1(pca, rotulos: list[str]) -> go.Figure:
             y=pesos.index,
             orientation="h",
             marker={"color": [SOBE if v >= 0 else DESCE for v in pesos], "cornerradius": 4},
-            hovertemplate="<b>%{y}</b><br>peso na PC1 %{x:.2f}<extra></extra>",
+            hovertemplate=f"<b>%{{y}}</b><br>{t('graficos.peso_pc1')} %{{x:.2f}}<extra></extra>",
         )
     )
-    fig.update_xaxes(title="peso na PC1")
-    return _visual(fig, "O que forma a PC1 (padrão do bairro)", altura=380)
+    fig.update_xaxes(title=t("graficos.peso_pc1"))
+    return _visual(fig, t("graficos.pesos_pc1"), altura=380)
 
 
 def clusters_de_bairros(
@@ -257,31 +262,33 @@ def clusters_de_bairros(
     fig = go.Figure()
     for classe, cor in zip(ordem, tons_ordenados(len(ordem)), strict=True):
         grupo = perfil[perfil["classe"] == classe]
+        nome = nome_do_valor(COLUNA_CLASSE_BAIRRO, classe)  # "Luxury" em inglês
         fig.add_trace(
             go.Scatter(
                 x=grupo[x],
                 y=grupo[y],
                 mode="markers",
-                name=classe,
+                name=nome,
                 marker={
                     "color": cor,
                     "size": 8 + 10 * np.sqrt(grupo["casas"] / perfil["casas"].max()),
                     "line": {"color": "rgba(255, 255, 255, 0.55)", "width": 1.5},
                 },
                 customdata=grupo[["nome", "casas", "preco_mediano"]].to_numpy(dtype=object),
-                hovertemplate="<b>%{customdata[0]}</b><br>preço mediano US$ %{customdata[2]:,.0f}"
-                "<br>%{customdata[1]} vendas no treino<extra>" + classe + "</extra>",
+                hovertemplate=f"<b>%{{customdata[0]}}</b><br>{t('graficos.preco_mediano')} "
+                f"{moeda()}%{{customdata[2]:,.0f}}<br>%{{customdata[1]}} "
+                f"{t('graficos.vendas_no_treino')}<extra>{nome}</extra>",
             )
         )
     fig.update_xaxes(title=titulo_x)
     fig.update_yaxes(title=titulo_y)
     for eixo, coluna in ((fig.update_xaxes, x), (fig.update_yaxes, y)):
         if coluna.startswith("preco"):  # eixo em dólares: US$ 300.000
-            eixo(tickprefix="US$ ", tickformat=",.0f")
-    figura = _visual(fig, "Os 25 bairros agrupados pelo K-Means", altura=460)
+            eixo(tickprefix=moeda(), tickformat=",.0f")
+    figura = _visual(fig, t("graficos.clusters"), altura=460)
     figura.update_layout(
         showlegend=True,
-        legend={"orientation": "h", "y": -0.2, "title": {"text": "Grupo "}},
+        legend={"orientation": "h", "y": -0.2, "title": {"text": t("graficos.grupo") + " "}},
         margin={"l": 10, "r": 20, "t": 50, "b": 70},
     )
     return figura
@@ -312,12 +319,12 @@ def resultado_sql(tabela: pd.DataFrame) -> go.Figure | None:
         return None
     rotulo, valor = rotulos[0], valores[0]
     dados = tabela[[rotulo, valor]].dropna()
-    ordem_bairro = ["Popular", "Médio", "Alto padrão", "Luxo"]
-    if set(dados[rotulo]) <= set(ordem_bairro):
+    if set(dados[rotulo]) <= set(CLASSES_BAIRRO):
         dados = dados.set_index(rotulo).reindex(
-            [c for c in ordem_bairro if c in set(dados[rotulo])]
+            [c for c in CLASSES_BAIRRO if c in set(dados[rotulo])]
         )
         dados = dados.reset_index().iloc[::-1]
+        dados[rotulo] = dados[rotulo].map(lambda c: nome_do_valor(COLUNA_CLASSE_BAIRRO, c))
     else:
         dados = dados.sort_values(valor)
     em_dolar = dados[valor].abs().max() >= 1000
@@ -327,16 +334,17 @@ def resultado_sql(tabela: pd.DataFrame) -> go.Figure | None:
             y=dados[rotulo].astype(str),
             orientation="h",
             marker={"color": AZUL_KAGGLE, "cornerradius": 4},
-            text=[dolar(v) if em_dolar else f"{v:.1f}".replace(".", ",") for v in dados[valor]],
+            text=[dolar(v) if em_dolar else numero(v, 1) for v in dados[valor]],
             textposition="outside",
             textfont={"color": TEXTO},
             hovertemplate="<b>%{y}</b><br>%{x:,.0f}<extra></extra>",
         )
     )
     if em_dolar:
-        fig.update_xaxes(tickprefix="US$ ", tickformat=",.0f")
+        fig.update_xaxes(tickprefix=moeda(), tickformat=",.0f")
     fig.update_xaxes(range=[0, dados[valor].max() * 1.25], title=valor)
-    return _visual(fig, f"{valor} por {rotulo}", altura=max(260, 40 * len(dados) + 100))
+    titulo = t("graficos.sql", valor=valor, rotulo=rotulo)
+    return _visual(fig, titulo, altura=max(260, 40 * len(dados) + 100))
 
 
 def importancia_global(importancia: pd.DataFrame) -> go.Figure:
@@ -352,17 +360,18 @@ def importancia_global(importancia: pd.DataFrame) -> go.Figure:
     fig = go.Figure(
         go.Bar(
             x=dados["efeito_tipico_pct"],
-            y=dados["rotulo"],
+            y=dados["feature"].map(rotulo),
             orientation="h",
             marker={"color": AZUL_KAGGLE, "cornerradius": 4},
-            text=dados["efeito_tipico_pct"].map(lambda v: f"{v:.1f}%".replace(".", ",")),
+            text=dados["efeito_tipico_pct"].map(lambda v: numero(v, 1) + "%"),
             textposition="outside",
             textfont={"color": TEXTO},
-            hovertemplate="<b>%{y}</b><br>move o preço em %{x:.1f}% em média<extra></extra>",
+            hovertemplate=f"<b>%{{y}}</b><br>{t('graficos.move_o_preco')} %{{x:.1f}}% "
+            f"{t('graficos.em_media')}<extra></extra>",
         )
     )
     fig.update_xaxes(ticksuffix="%", range=[0, dados["efeito_tipico_pct"].max() * 1.25])
-    return _visual(fig, "O que pesa no preço: |SHAP| médio em % do preço", altura=360)
+    return _visual(fig, t("graficos.importancia"), altura=360)
 
 
 def previsto_vs_real(previsoes: pd.DataFrame) -> go.Figure:
@@ -394,13 +403,15 @@ def previsto_vs_real(previsoes: pd.DataFrame) -> go.Figure:
                     "opacity": 0.75,
                     "line": {"color": "#0a0f1e", "width": 1},
                 },
-                hovertemplate="Real US$ %{x:,.0f}<br>Previsto US$ %{y:,.0f}<extra></extra>",
+                hovertemplate=f"{t('graficos.real')} {moeda()}%{{x:,.0f}}<br>"
+                f"{t('graficos.previsto')} {moeda()}%{{y:,.0f}}<extra></extra>",
             ),
         ]
     )
-    fig.update_xaxes(title="preço real", tickprefix="US$ ", tickformat="~s", range=[0, topo])
-    fig.update_yaxes(title="preço previsto", tickprefix="US$ ", tickformat="~s", range=[0, topo])
-    return _visual(fig, "Casas de teste (nunca vistas no treino): previsto vs real")
+    eixos = {"tickprefix": moeda(), "tickformat": "~s", "range": [0, topo]}
+    fig.update_xaxes(title=t("graficos.preco_real"), **eixos)
+    fig.update_yaxes(title=t("graficos.preco_previsto_eixo"), **eixos)
+    return _visual(fig, t("graficos.previsto_vs_real"))
 
 
 def distribuicao_precos(casas: pd.DataFrame) -> go.Figure:
@@ -417,11 +428,11 @@ def distribuicao_precos(casas: pd.DataFrame) -> go.Figure:
             x=casas["SalePrice"],
             nbinsx=60,
             marker={"color": AZUL_KAGGLE, "line": {"color": "#0a0f1e", "width": 1}},
-            hovertemplate="US$ %{x}<br>%{y} casas<extra></extra>",
+            hovertemplate=f"{moeda()}%{{x}}<br>%{{y}} {t('graficos.casas')}<extra></extra>",
         )
     )
-    fig.update_xaxes(tickprefix="US$ ", tickformat="~s")
-    return _visual(fig, "Preços de venda: cauda longa à direita (o modelo aprende o log)")
+    fig.update_xaxes(tickprefix=moeda(), tickformat="~s")
+    return _visual(fig, t("graficos.distribuicao"))
 
 
 def preco_por_bairro(casas: pd.DataFrame) -> go.Figure:
@@ -446,9 +457,9 @@ def preco_por_bairro(casas: pd.DataFrame) -> go.Figure:
             orientation="h",
             marker={"color": AZUL_KAGGLE, "cornerradius": 4},
             customdata=dados["size"],
-            hovertemplate="<b>%{y}</b><br>mediana US$ %{x:,.0f}<br>%{customdata} vendas"
-            "<extra></extra>",
+            hovertemplate=f"<b>%{{y}}</b><br>{t('graficos.mediana')} {moeda()}%{{x:,.0f}}<br>"
+            f"%{{customdata}} {t('graficos.vendas')}<extra></extra>",
         )
     )
-    fig.update_xaxes(tickprefix="US$ ", tickformat="~s")
-    return _visual(fig, "Preço mediano por bairro", altura=620)
+    fig.update_xaxes(tickprefix=moeda(), tickformat="~s")
+    return _visual(fig, t("graficos.preco_por_bairro"), altura=620)

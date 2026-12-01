@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from graficos import cascata_shap, dolar, pct
+from i18n import t
 from ml.preditor import Previsao
 
 
@@ -28,15 +29,15 @@ def cartao_de_preco(previsao: Previsao) -> None:
         previsao: Saída de ``PreditorDePreco.prever``.
     """
     diferenca = previsao.preco - previsao.preco_base
+    faixa = t("cartao.faixa", minimo=dolar(previsao.minimo), maximo=dolar(previsao.maximo))
+    base = t("cartao.base", diferenca=dolar(diferenca, sinal=True), base=dolar(previsao.preco_base))
     st.markdown(
         f"""
         <div class="price-card">
-          <div class="label">Preço de venda estimado</div>
+          <div class="label">{t("cartao.rotulo")}</div>
           <div class="price">{dolar(previsao.preco)}</div>
-          <div class="range">Provavelmente entre {dolar(previsao.minimo)} e
-            {dolar(previsao.maximo)}</div>
-          <div class="range">{dolar(diferenca, sinal=True)} em relação a uma casa típica
-            de Ames ({dolar(previsao.preco_base)})</div>
+          <div class="range">{faixa}</div>
+          <div class="range">{base}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -54,10 +55,12 @@ def tabela_contribuicoes(previsao: Previsao) -> pd.DataFrame:
     """
     return pd.DataFrame(
         {
-            "Característica": [c["rotulo"] for c in previsao.contribuicoes],
-            "Valor": [c["valor"] for c in previsao.contribuicoes],
-            "Efeito (US$)": [dolar(c["efeito_usd"], sinal=True) for c in previsao.contribuicoes],
-            "Efeito (%)": [pct(c["efeito_pct"]) for c in previsao.contribuicoes],
+            t("previsao.caracteristica"): [c["rotulo"] for c in previsao.contribuicoes],
+            t("previsao.valor"): [c["valor"] for c in previsao.contribuicoes],
+            t("previsao.efeito_usd"): [
+                dolar(c["efeito_usd"], sinal=True) for c in previsao.contribuicoes
+            ],
+            t("previsao.efeito_pct"): [pct(c["efeito_pct"]) for c in previsao.contribuicoes],
         }
     )
 
@@ -75,18 +78,16 @@ def mostrar_previsao(previsao: Previsao, chave: str, com_grafico: bool = True) -
         st.warning(aviso)
     if com_grafico:
         st.plotly_chart(cascata_shap(previsao), width="stretch", key=chave)
-    aba_tabela, aba_entradas = st.tabs(["Tabela de contribuições", "Entradas usadas"])
+    aba_tabela, aba_entradas = st.tabs([t("previsao.aba_tabela"), t("previsao.aba_entradas")])
     with aba_tabela:
         st.dataframe(tabela_contribuicoes(previsao), hide_index=True, width="stretch")
-        st.caption(
-            "Os valores SHAP somam: casa típica + contribuições = preço previsto. "
-            "Azul aumenta o preço, vermelho diminui."
-        )
+        st.caption(t("previsao.legenda"))
     with aba_entradas:
-        linhas = [(k, v, "informado") for k, v in previsao.informados.items()]
-        linhas += [(k, v, "assumido (casas parecidas)") for k, v in previsao.assumidos.items()]
+        linhas = [(k, v, t("previsao.informado")) for k, v in previsao.informados.items()]
+        linhas += [(k, v, t("previsao.assumido")) for k, v in previsao.assumidos.items()]
+        colunas = [t("previsao.campo"), t("previsao.valor"), t("previsao.origem")]
         st.dataframe(
-            pd.DataFrame(linhas, columns=["Campo", "Valor", "Origem"]),
+            pd.DataFrame(linhas, columns=colunas),
             hide_index=True,
             width="stretch",
         )

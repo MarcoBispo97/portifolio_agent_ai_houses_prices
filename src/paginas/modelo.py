@@ -8,9 +8,11 @@ import pandas as pd
 import streamlit as st
 
 import graficos
+import i18n
 from componentes import titulo
 from config import ARQUIVO_SILVER, CONFIG, PASTA_GOLD
 from graficos import dolar
+from i18n import t, traducao
 from ml.bairros import (
     ESPACO_PADRAO,
     ESPACOS,
@@ -18,7 +20,7 @@ from ml.bairros import (
     nomes_genericos,
     r2_da_classe,
 )
-from ml.features import CLASSES_BAIRRO, rotulo
+from ml.features import CLASSES_BAIRRO, COLUNA_CLASSE_BAIRRO, nome_do_valor, rotulo
 from recursos import (
     obter_agrupamento,
     obter_bairros_de_treino,
@@ -28,20 +30,46 @@ from recursos import (
 )
 
 URL_KAGGLE = "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques/data"
+LINK_KAGGLE = f"[House Prices - Advanced Regression Techniques]({URL_KAGGLE})"
 K_DO_MODELO = len(CLASSES_BAIRRO)
 
 
 def numero(valor: float, casas: int = 4) -> str:
-    """Número com vírgula decimal.
+    """Número no formato do idioma da tela, com 4 casas por padrão.
 
     Args:
         valor: Número.
         casas: Casas decimais.
 
     Returns:
-        Ex.: ``"0,1077"``.
+        Ex.: ``"0,1077"`` (ou ``"0.1077"`` em inglês).
     """
-    return f"{valor:.{casas}f}".replace(".", ",")
+    return i18n.numero(valor, casas)
+
+
+def com_sinal(valor: float, casas: int) -> str:
+    """Diferença com sinal, ex.: ``"+0,012"``.
+
+    Args:
+        valor: Diferença.
+        casas: Casas decimais.
+
+    Returns:
+        Texto com ``+`` ou ``-``.
+    """
+    return ("+" if valor >= 0 else "-") + numero(abs(valor), casas)
+
+
+def nome_da_variavel(variavel: str) -> str:
+    """Nome de uma variável do perfil dos bairros no idioma da tela.
+
+    Args:
+        variavel: Chave de ``VARIAVEIS_PERFIL``, ex.: ``"preco_mediano"``.
+
+    Returns:
+        Ex.: ``"Preço mediano"`` (ou ``"Median price"``).
+    """
+    return traducao(f"perfil.{variavel}") or VARIAVEIS_PERFIL[variavel][3]
 
 
 @st.fragment
@@ -52,30 +80,25 @@ def aba_padrao_do_bairro() -> None:
     """
     versao = ARQUIVO_SILVER.stat().st_mtime
     _, vendas = obter_bairros_de_treino(versao)
-    st.markdown(
-        "O usuário diz só o **padrão do bairro** (Popular, Médio, Alto padrão ou Luxo), e não "
-        "um dos 25 nomes. Cada bairro vira um perfil de 11 variáveis das casas de treino; o "
-        "**PCA** resume o perfil num eixo de padrão (PC1) e o **K-Means** agrupa os bairros. "
-        "Mude os controles e compare com a configuração usada pelo modelo."
-    )
+    st.markdown(t("modelo.bairros_intro"))
     controles = st.columns([5, 3, 2])
     variaveis = controles[0].multiselect(
-        "Variáveis do perfil no PCA",
+        t("modelo.variaveis_pca"),
         list(VARIAVEIS_PERFIL),
         default=list(VARIAVEIS_PERFIL),
-        format_func=lambda v: VARIAVEIS_PERFIL[v][3],
+        format_func=nome_da_variavel,
         key="pca_variaveis",
     )
     espaco = controles[1].radio(
-        "Onde o K-Means agrupa",
+        t("modelo.onde_agrupa"),
         list(ESPACOS),
-        format_func=ESPACOS.get,
+        format_func=lambda e: traducao(f"espacos.{e}") or ESPACOS[e],
         index=list(ESPACOS).index(ESPACO_PADRAO),
         key="pca_espaco",
     )
-    k = controles[2].slider("Grupos (k)", 2, 8, K_DO_MODELO, key="pca_k")
+    k = controles[2].slider(t("modelo.grupos_k"), 2, 8, K_DO_MODELO, key="pca_k")
     if espaco != "so_preco" and len(variaveis) < 2:
-        st.warning("Escolha pelo menos 2 variáveis para o PCA.")
+        st.warning(t("modelo.minimo_variaveis"))
         return
 
     modelo = obter_agrupamento(versao, (), ESPACO_PADRAO, K_DO_MODELO)  # referência
@@ -88,46 +111,49 @@ def aba_padrao_do_bairro() -> None:
         and k == K_DO_MODELO
     )
     if e_o_do_modelo:
-        st.success("Esta é a configuração usada pelo modelo (11 variáveis, PC1 + preço, k = 4).")
+        st.success(t("modelo.configuracao_do_modelo"))
 
     blocos = st.columns(4)
     blocos[0].metric(
-        "Variância na PC1",
+        t("modelo.variancia_pc1"),
         f"{atual.pca.explained_variance_ratio_[0]:.0%}",
-        help="Quanto do perfil dos bairros a 1ª componente do PCA resume sozinha.",
+        help=t("modelo.variancia_pc1_ajuda"),
     )
     blocos[1].metric(
-        "Silhueta",
+        t("modelo.silhueta"),
         numero(atual.silhueta, 2),
-        f"{atual.silhueta - modelo.silhueta:+.2f}".replace(".", ",") + " vs. modelo",
+        t("modelo.vs_modelo", delta=com_sinal(atual.silhueta - modelo.silhueta, 2)),
         delta_color="normal",
-        help="De -1 a 1: quão separados os grupos ficam (maior = mais separados).",
+        help=t("modelo.silhueta_ajuda"),
     )
     blocos[2].metric(
-        "R² da classe",
+        t("modelo.r2_classe"),
         numero(r2_atual, 3),
-        f"{r2_atual - r2_modelo:+.3f}".replace(".", ",") + " vs. modelo",
+        t("modelo.vs_modelo", delta=com_sinal(r2_atual - r2_modelo, 3)),
         delta_color="normal",
-        help="Quanto da variação do log do preço, nas casas de treino, o grupo explica sozinho.",
+        help=t("modelo.r2_classe_ajuda"),
     )
-    blocos[3].metric("Inércia", numero(atual.inercia, 2), help="Menor = grupos mais compactos.")
+    blocos[3].metric(t("modelo.inercia"), numero(atual.inercia, 2), help=t("modelo.inercia_ajuda"))
 
     esquerda, direita = st.columns(2)
     with esquerda, st.container(border=True):
         st.plotly_chart(graficos.variancia_pca(atual.pca), width="stretch", key="pca_variancia")
     with direita, st.container(border=True):
-        rotulos = [VARIAVEIS_PERFIL[v][3] for v in atual.variaveis]
+        rotulos = [nome_da_variavel(v) for v in atual.variaveis]
         st.plotly_chart(graficos.pesos_pc1(atual.pca, rotulos), width="stretch", key="pca_pesos")
 
+    pc1, preco = t("graficos.eixo_pc1"), t("graficos.preco_mediano")
     eixos = {
-        "pc1_preco": ("pc1", "preco_mediano", "PC1: padrão do bairro", "preço mediano"),
-        "pc1_pc2": ("pc1", "pc2", "PC1: padrão do bairro", "PC2"),
-        "so_preco": ("preco_mediano", "preco_m2_mediano", "preço mediano", "preço por m²"),
+        "pc1_preco": ("pc1", "preco_mediano", pc1, preco),
+        "pc1_pc2": ("pc1", "pc2", pc1, t("graficos.eixo_pc2")),
+        "so_preco": ("preco_mediano", "preco_m2_mediano", preco, t("graficos.eixo_preco_m2")),
     }[espaco]
-    ordem = CLASSES_BAIRRO if e_o_do_modelo else nomes_genericos(k)
-    if not e_o_do_modelo and k == K_DO_MODELO:  # 4 grupos de outro jeito não são os do modelo
-        genericos = dict(zip(CLASSES_BAIRRO, ordem, strict=True))
-        atual.perfil["classe"] = atual.perfil["classe"].map(genericos)
+    if e_o_do_modelo:
+        ordem = CLASSES_BAIRRO  # o gráfico mostra "Luxury" em inglês; o valor não muda
+    else:  # outra configuração: grupos numerados, mesmo com 4 (não são os do modelo)
+        ordem = [f"{t('graficos.grupo')} {i + 1}" for i in range(k)]
+        origem = CLASSES_BAIRRO if k == K_DO_MODELO else nomes_genericos(k)
+        atual.perfil["classe"] = atual.perfil["classe"].map(dict(zip(origem, ordem, strict=True)))
     with st.container(border=True):
         st.plotly_chart(
             graficos.clusters_de_bairros(atual.perfil, *eixos, ordem),
@@ -145,36 +171,28 @@ def aba_padrao_do_bairro() -> None:
             .reindex(ordem)
         )
         resumo["preco"] = resumo["preco"].map(dolar)
-        resumo.index.name = "Padrão" if e_o_do_modelo else "Grupo"
+        resumo.index = [nome_do_valor(COLUNA_CLASSE_BAIRRO, c) for c in resumo.index]
+        resumo.index.name = t("modelo.padrao") if e_o_do_modelo else t("modelo.grupo")
         st.dataframe(
             resumo.rename(
                 columns={
-                    "bairros": "Bairros",
-                    "vendas": "Vendas",
-                    "preco": "Preço mediano",
-                    "quais": "Quais",
+                    "bairros": t("modelo.bairros"),
+                    "vendas": t("modelo.vendas"),
+                    "preco": t("modelo.preco_mediano"),
+                    "quais": t("modelo.quais"),
                 }
             ),
             width="stretch",
         )
-        st.caption(
-            "Só as casas de treino (a mesma divisão do treino do modelo). Tamanho do ponto = "
-            "vendas no bairro. O modelo usa a configuração padrão; os controles servem para "
-            "explorar, e não mudam o modelo. Passo a passo em `EDA/EDA_bairros.ipynb`."
-        )
+        st.caption(t("modelo.bairros_legenda"))
 
 
-titulo(
-    "Modelo e EDA",
-    "Como o modelo de preço foi construído: os dados do Kaggle, as 7 características do "
-    "comprador, o padrão do bairro com PCA + K-Means, o modelo do config.yaml e o erro em "
-    "casas nunca vistas.",
-)
+titulo(t("modelo.titulo"), t("modelo.subtitulo"))
 
 try:
     relatorios = obter_relatorios(versao_da_gold())
 except FileNotFoundError:
-    st.error("Relatórios não encontrados: rode `python src/treinar.py`.")
+    st.error(t("modelo.sem_relatorios"))
     st.stop()
 
 metricas = relatorios["metricas"]
@@ -183,94 +201,93 @@ casas = obter_banco().casas
 n_entradas = len(metricas["entradas"])
 
 blocos = st.columns(5)
-blocos[0].metric("Modelo", metricas["nome_modelo"], help="Definido em treino.modelo no config.yaml")
-blocos[1].metric("RMSLE no teste", numero(teste["rmsle"]), help="Métrica do Kaggle; menor é melhor")
+blocos[0].metric(
+    t("modelo.metrica_modelo"), metricas["nome_modelo"], help=t("modelo.metrica_modelo_ajuda")
+)
+blocos[1].metric(
+    t("modelo.metrica_rmsle"), numero(teste["rmsle"]), help=t("modelo.metrica_rmsle_ajuda")
+)
 blocos[2].metric(
-    "Erro típico (MAE)",
+    t("modelo.metrica_mae"),
     dolar(teste["mae_usd"]),
     f"MAPE {numero(teste['mape'] * 100, 1)}%",
     delta_color="off",
     delta_arrow="off",
 )
-blocos[3].metric("R² em casas novas", numero(teste["r2"], 3))
+blocos[3].metric(t("modelo.metrica_r2"), numero(teste["r2"], 3))
 blocos[4].metric(
-    "Características usadas",
-    f"{n_entradas} de {metricas['n_features_disponiveis']}",
-    f"RMSLE {numero(teste_todas['rmsle'])} com todas",
+    t("modelo.metrica_usadas"),
+    t("modelo.usadas_valor", n=n_entradas, total=metricas["n_features_disponiveis"]),
+    t("modelo.com_todas", valor=numero(teste_todas["rmsle"])),
     delta_color="off",
     delta_arrow="off",
 )
 
 aba_eda, aba_caracteristicas, aba_bairros, aba_modelos, aba_teste = st.tabs(
     [
-        "Análise exploratória",
-        f"As {n_entradas} características",
-        "Padrão do bairro (PCA + K-Means)",
-        "O modelo",
-        "Teste",
+        t("modelo.aba_eda"),
+        t("modelo.aba_caracteristicas", n=n_entradas),
+        t("modelo.aba_bairros"),
+        t("modelo.aba_modelo"),
+        t("modelo.aba_teste"),
     ]
 )
 
 with aba_eda:
-    st.markdown(
-        f"Dados: [House Prices - Advanced Regression Techniques]({URL_KAGGLE}) (Kaggle), "
-        "vendas de casas em Ames, Iowa, de 2006 a 2010. Análise completa em "
-        "`EDA/EDA_casas.ipynb` e `EDA/EDA_bairros.ipynb`."
-    )
+    st.markdown(t("modelo.dados", link=LINK_KAGGLE))
     esquerda, direita = st.columns(2)
     with esquerda, st.container(border=True):
         st.plotly_chart(graficos.distribuicao_precos(casas), width="stretch")
-        total = f"{len(casas):,}".replace(",", ".")
         st.caption(
-            f"{total} vendas em Ames, Iowa, 2006-2010 (2 vendas parciais atípicas "
-            f"removidas). Mediana {dolar(casas['SalePrice'].median())}; assimetria "
-            f"{numero(casas['SalePrice'].skew(), 2)}, por isso o modelo aprende o log do preço."
+            t(
+                "modelo.distribuicao_legenda",
+                total=numero(len(casas), 0),
+                mediana=dolar(casas["SalePrice"].median()),
+                assimetria=numero(casas["SalePrice"].skew(), 2),
+            )
         )
     with direita, st.container(border=True):
         st.plotly_chart(graficos.preco_por_bairro(casas), width="stretch")
 
 with aba_caracteristicas:
     st.markdown(
-        "O agente pede só o que um comprador sabe responder sobre a casa: "
+        t("modelo.agente_pede")
+        + " "
         + " ".join(f"<span class='pill'>{rotulo(f)}</span>" for f in metricas["entradas"]),
         unsafe_allow_html=True,
     )
     esquerda, direita = st.columns(2)
     with esquerda, st.container(border=True):
         st.plotly_chart(graficos.ablacao(relatorios["ablacao"]), width="stretch")
-        st.caption(
-            "Ablação: o erro de validação cruzada do modelo final sem cada característica (as "
-            "outras ficam). Mostra o que cada uma acrescenta além das outras: quartos, por "
-            "exemplo, repetem parte da informação da área útil."
-        )
+        st.caption(t("modelo.ablacao_legenda"))
     with direita, st.container(border=True):
         st.plotly_chart(graficos.importancia_global(relatorios["importancia"]), width="stretch")
-        st.caption("|SHAP| médio de cada característica no modelo final, em todas as casas.")
+        st.caption(t("modelo.importancia_legenda"))
 
 with aba_bairros:
     aba_padrao_do_bairro()
 
 with aba_modelos:
-    st.markdown(
-        f"Um modelo só, **{metricas['nome_modelo']}**, com os parâmetros de `treino.modelo` "
-        "no `src/config.yaml`. Para trocar um parâmetro, edite o "
-        "config e rode `python src/treinar.py`."
-    )
+    st.markdown(t("modelo.um_modelo", modelo=metricas["nome_modelo"]))
     parametros = pd.DataFrame(
         {
-            "Parâmetro": list(metricas["parametros"]),
-            "Valor": map(str, metricas["parametros"].values()),
+            t("modelo.parametro"): list(metricas["parametros"]),
+            t("modelo.valor"): map(str, metricas["parametros"].values()),
         }
     )
     esquerda, direita = st.columns([2, 3])
     esquerda.dataframe(parametros, hide_index=True, width="stretch")
     direita.metric(
-        "RMSLE na validação cruzada",
+        t("modelo.rmsle_cv"),
         numero(metricas["cv_rmse"]),
-        f"± {numero(metricas['cv_desvio'])} entre os {CONFIG['treino']['folds_cv']} folds",
+        t(
+            "modelo.rmsle_cv_desvio",
+            desvio=numero(metricas["cv_desvio"]),
+            folds=CONFIG["treino"]["folds_cv"],
+        ),
         delta_color="off",
         delta_arrow="off",
-        help="Só na parte de treino; menor é melhor.",
+        help=t("modelo.rmsle_cv_ajuda"),
     )
 
 with aba_teste:
@@ -279,9 +296,9 @@ with aba_teste:
     with esquerda, st.container(border=True):
         st.plotly_chart(graficos.previsto_vs_real(previsoes), width="stretch")
     with direita, st.container(border=True):
-        st.markdown("**Erro nas casas de teste**")
+        st.markdown(t("modelo.erro_no_teste"))
         linhas = [
-            ("RMSLE (métrica do Kaggle)", numero(teste["rmsle"]), numero(teste_todas["rmsle"])),
+            (t("modelo.rmsle_kaggle"), numero(teste["rmsle"]), numero(teste_todas["rmsle"])),
             ("RMSE", dolar(teste["rmse_usd"]), dolar(teste_todas["rmse_usd"])),
             ("MAE", dolar(teste["mae_usd"]), dolar(teste_todas["mae_usd"])),
             (
@@ -291,14 +308,12 @@ with aba_teste:
             ),
             ("R²", numero(teste["r2"], 3), numero(teste_todas["r2"], 3)),
         ]
-        st.dataframe(
-            pd.DataFrame(
-                linhas, columns=["Métrica", f"{n_entradas} características", "Todas as features"]
-            ),
-            hide_index=True,
-            width="stretch",
-        )
+        colunas = [
+            t("modelo.metrica"),
+            t("modelo.n_caracteristicas", n=n_entradas),
+            t("modelo.todas_features"),
+        ]
+        st.dataframe(pd.DataFrame(linhas, columns=colunas), hide_index=True, width="stretch")
         st.caption(
-            f"{metricas['n_teste']} casas separadas antes de qualquer escolha. Depois o "
-            f"modelo final foi retreinado com todas as {metricas['n_casas']} casas."
+            t("modelo.teste_legenda", n_teste=metricas["n_teste"], n_casas=metricas["n_casas"])
         )
