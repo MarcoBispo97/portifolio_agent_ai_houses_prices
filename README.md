@@ -123,7 +123,8 @@ app avisa "tente de novo em X s" quando o limite por minuto estoura.
 │   ├── util_etl/                     LimparCasas (limpeza encadeável e registrada)
 │   └── README.md                     cada decisão de limpeza, com contagem de linhas
 ├── src/
-│   ├── app.py                        roteador do Streamlit (estilo glass, .env / Secrets)
+│   ├── app.py                        roteador do Streamlit (estilo glass, .env / Secrets, PT | EN)
+│   ├── i18n.py / textos/             idioma da tela: pt.yaml e en.yaml, números e dólares
 │   ├── paginas/                      assistente.py · simulador.py · modelo.py
 │   ├── agente.py                     loop de tool calling (Groq)
 │   ├── prompt.md                     prompt do sistema do agente
@@ -369,11 +370,19 @@ Repare que 4 quartos *tiram* valor: com a área fixa, mais quartos significam c�
 `streamlit run src/app.py`: tema escuro "glass" (vidro fosco) com a paleta do Kaggle
 (`src/assets/estilo.css`, `.streamlit/config.toml`).
 
+**Português ou inglês.** O seletor **PT | EN** no topo da barra lateral troca a interface
+inteira: textos, nomes das características, padrões de bairro (Budget, Mid-range, Upscale,
+Luxury), gráficos e números (`US$ 28.319` / `$28,319`). O idioma vai para a URL
+(`?lang=en`), então dá para mandar o link já em inglês. Os textos ficam em
+`src/textos/pt.yaml` e `src/textos/en.yaml`, lidos por `src/i18n.py`. Só a tela muda: o
+modelo continua recebendo os valores internos ("Luxo"), e o agente recebe uma instrução para
+responder em inglês. Código, notebooks e este README seguem em português.
+
 | Página | O que mostra | Precisa da chave do Groq |
 | --- | --- | --- |
-| **Assistente** | chat em que **toda resposta com dados traz gráfico na própria mensagem**: a cascata SHAP de uma casa; as cascatas de antes e depois num "e se...?"; os clusters dos bairros + o SHAP global em "como você classificou os bairros?"; o SHAP global + a ablação, a comparação de modelos ou o previsto x real nas perguntas sobre o modelo; barras para resultados de SQL. O painel "Ferramentas usadas" traz as tabelas, as entradas (informadas x assumidas) e o SQL | sim |
+| **Assistente** | chat em que **toda resposta com dados traz gráfico na própria mensagem**: a cascata SHAP de uma casa; as cascatas de antes e depois num "e se...?"; os clusters dos bairros + o SHAP global em "como você classificou os bairros?"; o SHAP global + a ablação, ou o trecho do `config.yaml` + o previsto x real nas perguntas sobre o modelo; barras para resultados de SQL. O painel "Ferramentas usadas" traz as tabelas, as entradas (informadas x assumidas) e o SQL | sim |
 | **Simulador de preço** | as 7 características (área em m² e os bairros de cada padrão); o cartão de preço e a cascata SHAP mudam a cada alteração | não |
-| **Modelo e EDA** | indicadores, distribuição de preços, preço por bairro, ablação, SHAP global, **PCA + K-Means interativo dos bairros**, comparação de modelos, previsto x real no teste | não |
+| **Modelo e EDA** | indicadores, distribuição de preços, preço por bairro, ablação, SHAP global, **PCA + K-Means interativo dos bairros**, os parâmetros do modelo, previsto x real no teste | não |
 
 **PCA + K-Means interativo** (aba "Padrão do bairro"): escolha as variáveis do perfil que
 entram no PCA, onde o K-Means agrupa (PC1 + preço, PC1 + PC2 ou só preço) e o número de grupos
@@ -387,7 +396,7 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
 
 ## 7. Testes
 
-`pytest` roda **83 testes**, sem rede e sem tokens:
+`pytest` roda **99 testes**, sem rede e sem tokens:
 
 - **Loop do agente** com um Groq falso que segue um roteiro: o resultado da tool volta para o
   LLM, campos inválidos são corrigidos, `DROP TABLE` é bloqueado e os dados ficam intactos, o
@@ -406,6 +415,9 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
   ao mudar, cada ferramenta traz seu gráfico na mensagem do chat (clusters + SHAP para os
   bairros, barras para o SQL), o PCA + K-Means interativo recalcula ao mudar k, espaço e variáveis (e só usa os nomes Popular…Luxo na configuração do modelo), o chat mostra
   uma cascata SHAP por cenário na própria mensagem, a chave vem dos Secrets no deploy.
+- **Idioma**: toda chave do `pt.yaml` existe no `en.yaml` com os mesmos campos, números e
+  dólares no formato de cada idioma, a previsão em inglês muda os textos e não o preço, o
+  agente recebe a instrução de idioma, e as três páginas abrem em inglês.
 
 ## 8. Limitações e próximos passos
 
