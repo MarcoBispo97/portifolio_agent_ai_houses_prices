@@ -70,7 +70,7 @@ def graficos_da_consulta(consulta: dict) -> list[tuple[str | None, go.Figure]]:
     * ``prever_preco``: a cascata SHAP da casa;
     * ``comparar_cenarios``: as cascatas de antes e de depois;
     * ``explicar_modelo``: conforme o assunto: clusters dos bairros + SHAP global, SHAP global
-      + ablação ou previsto x real (``modelos`` não tem gráfico: o chat mostra o config.yaml);
+      + ablação ou previsto x real (em ``modelos``, junto do trecho do config.yaml);
     * ``consultar_dados``: barras do resultado, quando ele tem rótulo e valor.
 
     Args:
@@ -102,9 +102,7 @@ def graficos_da_consulta(consulta: dict) -> list[tuple[str | None, go.Figure]]:
                 (None, graficos.clusters_de_bairros(bairros, *eixos, CLASSES_BAIRRO)),
                 shap_global,
             ]
-        if assunto == "modelos":  # sem gráfico: o mostrar_graficos mostra o config.yaml
-            return []
-        if assunto == "precisao":
+        if assunto in ("modelos", "precisao"):  # modelos também mostra o config.yaml
             previsoes = pd.read_csv(PASTA_GOLD / "previsoes_teste.csv")
             return [(None, graficos.previsto_vs_real(previsoes))]
         return [shap_global, (None, graficos.ablacao(resultado["ablacao"]))]
@@ -121,15 +119,18 @@ def mostrar_graficos(consultas: list[dict], indice: int) -> None:
         consultas: Ferramentas usadas numa resposta (``Resposta.consultas``).
         indice: Posição da mensagem no chat (para chaves únicas dos gráficos).
     """
-    for consulta in consultas:  # pergunta sobre o modelo: o trecho do config.yaml, sem gráfico
+    for consulta in consultas:  # pergunta sobre o modelo: o trecho do config.yaml
         resultado = consulta["resultado"]
         if consulta["tool"] == "explicar_modelo" and isinstance(resultado, dict):
             if "config_modelo" in resultado:
                 st.code(resultado["config_modelo"], language="yaml")
     previsoes = sum(isinstance(c["resultado"], Previsao) and not c["erro"] for c in consultas)
-    figuras, cenario = [], 0
+    figuras, cenario, titulos_do_modelo = [], 0, set()
     for consulta in consultas:
         itens = graficos_da_consulta(consulta)
+        if consulta["tool"] == "explicar_modelo":  # modelos + precisao: previsto x real uma vez
+            itens = [i for i in itens if i[1].layout.title.text not in titulos_do_modelo]
+            titulos_do_modelo |= {figura.layout.title.text for _, figura in itens}
         if itens and isinstance(consulta["resultado"], Previsao) and previsoes > 1:
             cenario += 1  # várias previsões na mesma resposta: numera os cenários
             titulo_cenario = f"Cenário {cenario}: {dolar(consulta['resultado'].preco)}"

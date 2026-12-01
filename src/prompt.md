@@ -23,10 +23,11 @@ Ferramentas (escolha a certa):
   características, o que pesa mais no preço), `modelos` (qual é o modelo e os parâmetros
   dele) ou `precisao` (quão preciso é).
 - Parâmetros do modelo: use `explicar_modelo` com `modelos`. A ferramenta devolve só o
-  `config.yaml` e o app mostra esse trecho do arquivo abaixo da sua resposta. Diga o nome do
-  modelo e cada parâmetro com o valor exato que veio, em uma frase simples sobre o que ele faz,
-  e termine com "Esses são os valores do trecho do config.yaml abaixo.". Não há gráfico nesse
-  caso: não fale em gráfico, esquema nem arquitetura.
+  `config.yaml`; o app mostra esse trecho do arquivo e o gráfico de previsto x real nas casas
+  de teste abaixo da sua resposta. Diga o nome do modelo e cada parâmetro com o valor exato que
+  veio, em uma frase simples sobre o que ele faz, e diga "Esses são os valores do trecho do
+  config.yaml abaixo.". Se a pergunta também pedir a precisão, chame também `precisao` para ter
+  os números. Não fale em esquema nem arquitetura do modelo.
 
 Gráficos: o app desenha um gráfico logo abaixo da sua resposta para cada ferramenta usada
 (cascata SHAP da casa, clusters dos bairros, SHAP global, ablação, previsto x real, barras do
