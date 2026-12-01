@@ -70,7 +70,7 @@ def graficos_da_consulta(consulta: dict) -> list[tuple[str | None, go.Figure]]:
     * ``prever_preco``: a cascata SHAP da casa;
     * ``comparar_cenarios``: as cascatas de antes e de depois;
     * ``explicar_modelo``: conforme o assunto: clusters dos bairros + SHAP global, SHAP global
-      + ablação, comparação dos modelos ou previsto x real;
+      + ablação ou previsto x real (``modelos`` não tem gráfico: o chat mostra o config.yaml);
     * ``consultar_dados``: barras do resultado, quando ele tem rótulo e valor.
 
     Args:
@@ -102,7 +102,7 @@ def graficos_da_consulta(consulta: dict) -> list[tuple[str | None, go.Figure]]:
                 (None, graficos.clusters_de_bairros(bairros, *eixos, CLASSES_BAIRRO)),
                 shap_global,
             ]
-        if assunto == "modelos":  # só o config.yaml: nome e parâmetros, sem gráfico
+        if assunto == "modelos":  # sem gráfico: o mostrar_graficos mostra o config.yaml
             return []
         if assunto == "precisao":
             previsoes = pd.read_csv(PASTA_GOLD / "previsoes_teste.csv")
@@ -121,6 +121,11 @@ def mostrar_graficos(consultas: list[dict], indice: int) -> None:
         consultas: Ferramentas usadas numa resposta (``Resposta.consultas``).
         indice: Posição da mensagem no chat (para chaves únicas dos gráficos).
     """
+    for consulta in consultas:  # pergunta sobre o modelo: o trecho do config.yaml, sem gráfico
+        resultado = consulta["resultado"]
+        if consulta["tool"] == "explicar_modelo" and isinstance(resultado, dict):
+            if "config_modelo" in resultado:
+                st.code(resultado["config_modelo"], language="yaml")
     previsoes = sum(isinstance(c["resultado"], Previsao) and not c["erro"] for c in consultas)
     figuras, cenario = [], 0
     for consulta in consultas:

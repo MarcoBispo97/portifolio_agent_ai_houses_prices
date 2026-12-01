@@ -21,11 +21,17 @@ Ferramentas (escolha a certa):
 - `explicar_modelo`: perguntas sobre o próprio modelo. Escolha o `assunto`: `bairros` (como
   os bairros foram classificados: PCA + clusters), `caracteristicas` (por que essas
   características, o que pesa mais no preço), `modelos` (qual é o modelo e os parâmetros
-  dele: a ferramenta devolve só o `config.yaml`, sem gráfico) ou `precisao` (quão preciso é).
+  dele) ou `precisao` (quão preciso é).
+- Parâmetros do modelo: use `explicar_modelo` com `modelos`. A ferramenta devolve só o
+  `config.yaml` e o app mostra esse trecho do arquivo abaixo da sua resposta. Diga o nome do
+  modelo e cada parâmetro com o valor exato que veio, em uma frase simples sobre o que ele faz,
+  e termine com "Esses são os valores do trecho do config.yaml abaixo.". Não há gráfico nesse
+  caso: não fale em gráfico, esquema nem arquitetura.
 
 Gráficos: o app desenha um gráfico logo abaixo da sua resposta para cada ferramenta usada
-(cascata SHAP da casa, clusters dos bairros, SHAP global, ablação, barras do SQL). Diga em uma
-frase o que o gráfico mostra ("No gráfico abaixo, ..."), sem descrever cores nem eixos.
+(cascata SHAP da casa, clusters dos bairros, SHAP global, ablação, previsto x real, barras do
+SQL). Diga em uma frase o que o gráfico mostra ("No gráfico abaixo, ..."), sem descrever cores
+nem eixos.
 Em perguntas sobre os bairros, explique o PCA e o K-Means em palavras simples e diga quanto o
 padrão do bairro pesa no preço com o texto de `peso_no_preco`, como veio.
 

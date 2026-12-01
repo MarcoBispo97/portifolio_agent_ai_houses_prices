@@ -9,11 +9,13 @@ só o que está em ``treino.modelo`` no ``config.yaml`` (nome e parâmetros).
 from __future__ import annotations
 
 import json
+import textwrap
 from typing import TYPE_CHECKING
 
 import pandas as pd
+import yaml
 
-from config import ARQUIVO_SILVER, CONFIG, PASTA_GOLD
+from config import ARQUIVO_CONFIG, ARQUIVO_SILVER, PASTA_GOLD
 from ml.bairros import VARIAVEIS_PERFIL
 from ml.features import CLASSES_BAIRRO, COLUNA_CLASSE_BAIRRO
 
@@ -116,6 +118,23 @@ def entrada(args: dict) -> str:
     return f"relatórios de data/2_gold · assunto: {assunto_de(args)}"
 
 
+def trecho_do_modelo() -> str:
+    """O bloco ``treino.modelo`` do ``config.yaml`` como está no arquivo, com os comentários.
+
+    Lido a cada pergunta, então mostra o arquivo atual.
+
+    Returns:
+        O texto a partir de ``modelo:``, sem o recuo de ``treino``.
+    """
+    linhas = ARQUIVO_CONFIG.read_text(encoding="utf-8").splitlines()
+    inicio = next(i for i, linha in enumerate(linhas) if linha.startswith("  modelo:"))
+    fim = next(
+        (i for i in range(inicio + 1, len(linhas)) if not linhas[i].startswith("    ")),
+        len(linhas),
+    )
+    return textwrap.dedent("\n".join(linhas[inicio:fim]))
+
+
 def executar(args: dict, recursos: Recursos) -> tuple:
     """Resume os relatórios para o LLM.
 
@@ -129,7 +148,9 @@ def executar(args: dict, recursos: Recursos) -> tuple:
     """
     relatorios = {**carregar_relatorios(), "assunto": assunto_de(args)}
     if relatorios["assunto"] == "modelos":  # qual é o modelo: só o config.yaml
-        modelo = {"fonte": "src/config.yaml", **CONFIG["treino"]["modelo"]}
+        trecho = trecho_do_modelo()
+        relatorios["config_modelo"] = trecho  # o chat mostra o trecho abaixo da resposta
+        modelo = {"fonte": "src/config.yaml", **yaml.safe_load(trecho)["modelo"]}
         return relatorios, json.dumps(modelo, ensure_ascii=False)
     metricas, bairros = relatorios["metricas"], relatorios["bairros"]
     resumo = {
