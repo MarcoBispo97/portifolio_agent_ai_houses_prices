@@ -140,6 +140,24 @@ def test_pergunta_sobre_os_bairros_mostra_clusters_e_shap_no_chat(monkeypatch):
     assert titulos[1].startswith("O que pesa no preço")  # SHAP global
 
 
+def test_pergunta_sobre_os_parametros_mostra_o_config_yaml_no_chat(monkeypatch):
+    from tools.explicar_modelo import tool
+
+    monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")
+    relatorios, _ = tool.executar({"assunto": "modelos"}, None)
+    consulta = {"tool": "explicar_modelo", "entrada": "", "resultado": relatorios, "retorno": ""}
+    app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
+    app.session_state["mensagens"] = [
+        {"role": "user", "content": "Quais são os parâmetros?"},
+        {"role": "assistant", "content": "CatBoost.", "consultas": [consulta | {"erro": None}]},
+    ]
+    app.run()
+    assert not app.exception
+    assert [c.value for c in app.code] == [relatorios["config_modelo"]]
+    assert app.code[0].language == "yaml"
+    assert titulos_dos_graficos(app) == []  # sem gráfico
+
+
 def test_resultado_do_sql_vira_grafico_de_barras_no_chat(monkeypatch):
     import pandas as pd
 

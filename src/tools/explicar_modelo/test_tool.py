@@ -50,3 +50,6 @@ def test_pergunta_sobre_o_modelo_devolve_so_o_config_yaml():
     relatorios, texto = tool.executar({"assunto": "modelos"}, Recursos(None, None))
     assert relatorios["assunto"] == "modelos"
     assert json.loads(texto) == {"fonte": "src/config.yaml", **CONFIG["treino"]["modelo"]}
+    trecho = relatorios["config_modelo"]  # o que o chat mostra: o arquivo, com comentários
+    assert trecho.startswith("modelo:") and "depth: 5" in trecho and "#" in trecho
+    assert "entradas" not in trecho  # só o bloco do modelo
