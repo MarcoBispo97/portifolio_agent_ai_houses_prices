@@ -1,7 +1,8 @@
 """Recursos compartilhados e em cache das páginas: modelo, banco e relatórios da gold.
 
-A chave do cache inclui a data de alteração da camada gold, então retreinar
-(``python src/treinar.py``) é percebido pelo app aberto, sem reiniciar.
+A chave do cache inclui a data de alteração da camada gold (e, para o preditor e o agente,
+também a do código), então retreinar (``python src/treinar.py``) ou atualizar o código é
+percebido pelo app aberto, sem reiniciar.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ import pandas as pd
 import streamlit as st
 from sklearn.model_selection import train_test_split
 
-from config import ARQUIVO_MODELO, ARQUIVO_SILVER, CONFIG, PASTA_GOLD
+from config import ARQUIVO_MODELO, ARQUIVO_SILVER, CONFIG, PASTA_GOLD, PASTA_SRC
 from ml.bairros import Agrupamento, agrupar, perfil_dos_bairros
 from ml.features import ler_silver, significado
 from ml.preditor import PreditorDePreco
@@ -28,12 +29,27 @@ def versao_da_gold() -> float:
     return max((a.stat().st_mtime for a in arquivos), default=0.0)
 
 
+def versao_do_app() -> float:
+    """Data de alteração mais recente da gold ou do código (``.py``, prompt e textos).
+
+    Objetos em ``st.cache_resource`` (preditor, agente) guardam a classe de quando foram
+    criados. Depois de um ``git pull`` sem reiniciar o processo (ex.: Streamlit Cloud), as
+    páginas novas chamariam o objeto antigo, que não conhece as mudanças. Com o código na
+    chave, qualquer mudança cria objetos novos.
+
+    Returns:
+        Segundos desde a época.
+    """
+    codigo = [*PASTA_SRC.rglob("*.py"), *PASTA_SRC.glob("*.md"), *PASTA_SRC.glob("textos/*")]
+    return max([versao_da_gold(), *(a.stat().st_mtime for a in codigo)])
+
+
 @st.cache_resource(max_entries=1)
 def obter_preditor(versao: float) -> PreditorDePreco:
-    """Carrega o modelo uma vez por versão da gold.
+    """Carrega o modelo uma vez por versão da gold e do código.
 
     Args:
-        versao: ``versao_da_gold()``; faz parte da chave do cache.
+        versao: ``versao_do_app()``; faz parte da chave do cache.
 
     Returns:
         Preditor pronto.

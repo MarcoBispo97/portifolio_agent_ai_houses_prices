@@ -10,12 +10,12 @@ from componentes import cartao_de_preco, mostrar_previsao, titulo
 from i18n import t
 from ml.features import nome_do_valor, rotulo, significado
 from ml.preditor import ModeloNaoTreinado
-from recursos import obter_preditor, versao_da_gold
+from recursos import obter_preditor, versao_do_app
 
 titulo(t("simulador.titulo"), t("simulador.subtitulo"))
 
 try:
-    preditor = obter_preditor(versao_da_gold())
+    preditor = obter_preditor(versao_do_app())
 except ModeloNaoTreinado as erro:
     st.error(str(erro))
     st.stop()

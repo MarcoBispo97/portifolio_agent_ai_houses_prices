@@ -19,7 +19,7 @@ from graficos import cascata_shap, dolar
 from i18n import idioma, lista, t
 from ml.features import CLASSES_BAIRRO, rotulo
 from ml.preditor import Comparacao, ModeloNaoTreinado, Previsao
-from recursos import obter_banco, obter_preditor, versao_da_gold
+from recursos import obter_banco, obter_preditor, versao_do_app
 from tools import Recursos
 
 AVATARES = {"assistant": "🏠", "user": "🧑"}
@@ -44,7 +44,7 @@ def criar_agente(versao: float, llm: tuple, chave: str) -> AgenteCasas:
     """Cria o agente uma vez por versão do modelo, configuração do LLM e chave.
 
     Args:
-        versao: ``versao_da_gold()``; retreinar cria um agente novo com o schema novo.
+        versao: ``versao_do_app()``; retreinar ou mudar o código cria um agente novo.
         llm: ``(modelo, temperatura, max_passos)`` do ``config.yaml``.
         chave: ``id_da_chave(GROQ_API_KEY)``; trocar a chave nos Secrets cria outro cliente.
 
@@ -233,7 +233,7 @@ llm = config["modelo"]
 try:
     with st.spinner(t("assistente.carregando")):
         agente = criar_agente(
-            versao_da_gold(),
+            versao_do_app(),
             (llm["nome"], llm["temperatura"], llm["max_passos"]),
             id_da_chave(os.environ["GROQ_API_KEY"]),
         )
@@ -281,7 +281,7 @@ if pergunta:
     with st.chat_message("assistant", avatar=AVATARES["assistant"]):
         with st.spinner(t("assistente.consultando")):
             try:
-                resposta = agente.responder(pergunta, historico, idioma())
+                resposta = agente.responder(pergunta, historico, idioma=idioma())
                 texto, consultas = resposta.texto, resposta.consultas
             except RateLimitError as erro:  # plano gratuito: limite por minuto ou por dia
                 texto, consultas = explicar_limite(erro), []

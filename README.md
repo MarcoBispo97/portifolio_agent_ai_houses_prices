@@ -396,7 +396,7 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
 
 ## 7. Testes
 
-`pytest` roda **99 testes**, sem rede e sem tokens:
+`pytest` roda **101 testes**, sem rede e sem tokens:
 
 - **Loop do agente** com um Groq falso que segue um roteiro: o resultado da tool volta para o
   LLM, campos inválidos são corrigidos, `DROP TABLE` é bloqueado e os dados ficam intactos, o
