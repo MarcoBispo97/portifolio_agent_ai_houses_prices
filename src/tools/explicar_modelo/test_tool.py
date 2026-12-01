@@ -17,7 +17,6 @@ def test_resumo_tem_o_modelo_o_erro_e_as_7_caracteristicas():
     _, texto = tool.executar({}, Recursos(None, None))
     resumo = json.loads(texto)
     assert resumo["modelo"] == "CatBoost"
-    assert "comparacao_modelos_cv" not in resumo  # um modelo só, sem comparação
     assert len(resumo["caracteristicas_escolhidas"]) == 7
     assert len(resumo["ablacao_erro_sem_cada_uma"]) == 7
     assert 0 < resumo["teste_caracteristicas_do_comprador"]["rmsle"] < 0.25

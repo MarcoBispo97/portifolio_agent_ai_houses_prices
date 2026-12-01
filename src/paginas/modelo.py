@@ -253,7 +253,7 @@ with aba_bairros:
 with aba_modelos:
     st.markdown(
         f"Um modelo só, **{metricas['nome_modelo']}**, com os parâmetros de `treino.modelo` "
-        "no `src/config.yaml` (sem comparação nem blend). Para trocar um parâmetro, edite o "
+        "no `src/config.yaml`. Para trocar um parâmetro, edite o "
         "config e rode `python src/treinar.py`."
     )
     parametros = pd.DataFrame(

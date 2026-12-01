@@ -215,7 +215,7 @@ métrica é o RMSE do log do preço (RMSLE do Kaggle).
 
 ### Passo 1: o modelo, definido no `config.yaml`
 
-Um modelo só, sem comparação nem blend: um **CatBoost** com três parâmetros simples em
+Um modelo só: um **CatBoost** com três parâmetros simples em
 `treino.modelo`. Para trocar um valor, edite o config e rode `python src/treinar.py`.
 
 ```yaml
@@ -420,6 +420,6 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
   Próximo passo: alargar a faixa conforme o número de campos assumidos (ou regressão quantílica
   / predição conformal).
 - **Base pequena:** 1.458 vendas e 25 bairros; o desvio da CV (~0,012) é maior que a diferença
-  entre modelos de árvore parecidos, por isso o projeto fica com um CatBoost só, sem blend.
+  entre modelos de árvore parecidos, por isso o projeto fica com um CatBoost só.
 - Com mais tempo: Optuna para as árvores, um conjunto de perguntas de avaliação do agente
   (LLM como juiz) e uma API (FastAPI) para o modelo, chamada pelo agente e pelo app.

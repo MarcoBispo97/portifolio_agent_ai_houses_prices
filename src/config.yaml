@@ -9,9 +9,9 @@ modelo:
 
 treino:                      # usado pelo src/treinar.py (silver -> gold); retreine depois de mudar
   tamanho_teste: 0.2         # parte das casas separada antes de tudo para medir o erro final
-  folds_cv: 5                # folds da validação cruzada usada para comparar modelos
+  folds_cv: 5                # folds da validação cruzada (erro do modelo e ablação)
   semente: 42                # mesma semente = mesma divisão e mesmos resultados
-  modelo:                    # o único modelo de preço (sem comparação nem blend)
+  modelo:                    # o modelo de preço
     nome: CatBoost
     parametros:
       iterations: 1000       # número de árvores

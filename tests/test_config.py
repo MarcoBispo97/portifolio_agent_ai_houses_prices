@@ -17,7 +17,7 @@ def test_valores_fora_da_faixa_aparecem_todos_na_mensagem(tmp_path):
     config = yaml.safe_load(ARQUIVO_CONFIG.read_text(encoding="utf-8"))
     config["modelo"]["temperatura"] = 5
     config["treino"]["folds_cv"] = 1
-    config["treino"]["modelo"]["nome"] = "Blend"
+    config["treino"]["modelo"]["nome"] = "XGBoost"
     config["treino"]["entradas"] = ["GrLivArea", "GrLivArea"]
     config["explicacao"]["intervalo"] = [0.9, 0.1]
     arquivo = tmp_path / "config.yaml"

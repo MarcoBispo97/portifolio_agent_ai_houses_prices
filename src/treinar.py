@@ -3,7 +3,7 @@
 As entradas são o que um comprador olha primeiro e sabe responder: área útil, quartos,
 banheiros, vagas na garagem, estado de conservação, andares e padrão do bairro
 (``treino.entradas`` no ``config.yaml``). O modelo é um só, também no ``config.yaml``
-(``treino.modelo``: nome e parâmetros), sem comparação nem blend. Etapas, todas na parte de
+(``treino.modelo``: nome e parâmetros). Etapas, todas na parte de
 treino (a de teste só é usada na etapa 3):
 
 1. validação cruzada do modelo com as características (RMSE do log = RMSLE);
