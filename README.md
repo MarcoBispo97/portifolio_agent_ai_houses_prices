@@ -28,8 +28,8 @@ na versão anterior, com outras características; o fluxo do app é o mesmo.*
 
 ```
 data/0_bronze ─EDA_casas.ipynb─> data/1_silver ─EDA_bairros.ipynb─> data/1_silver ─src/treinar.py─> data/2_gold
- (CSV Kaggle)   (análise,          (CSV limpo +     (perfil dos bairros  (+ padrão do    (8 modelos,     (modelo + SHAP
-                 limpeza)           banheiros,        → PCA → K-Means)    bairro)         blends,         + relatórios)
+ (CSV Kaggle)   (análise,          (CSV limpo +     (perfil dos bairros  (+ padrão do    (CatBoost do    (modelo + SHAP
+                 limpeza)           banheiros,        → PCA → K-Means)    bairro)         config.yaml,    + relatórios)
                                     andares)                                   │          ablação)             │
                                                                                ▼                               ▼
                                                               consultar_dados (SQL, DuckDB)    prever_preco (ML + SHAP)
@@ -47,7 +47,7 @@ data/0_bronze ─EDA_casas.ipynb─> data/1_silver ─EDA_bairros.ipynb─> data
 2. [Estrutura do repositório](#estrutura-do-repositório)
 3. [Dados e EDA](#1-dados-e-eda)
 4. [O padrão do bairro: PCA + K-Means](#2-o-padrão-do-bairro-pca--k-means)
-5. [As 7 características e o melhor modelo](#3-as-7-características-e-o-melhor-modelo)
+5. [As 7 características e o modelo](#3-as-7-características-e-o-modelo)
 6. [Explicando um preço com SHAP](#4-explicando-um-preço-com-shap)
 7. [O agente de IA](#5-o-agente-de-ia)
 8. [O app](#6-o-app)
@@ -115,7 +115,7 @@ app avisa "tente de novo em X s" quando o limite por minuto estoura.
 │   ├── 0_bronze/casas.csv            train.csv do Kaggle, sem alteração
 │   ├── 1_silver/casas.csv            dados limpos (1.458 vendas) + banheiros, andares e padrão do bairro
 │   ├── 1_silver/classes_bairro.csv   perfil, PC1 e padrão de cada um dos 25 bairros
-│   └── 2_gold/                       modelo.joblib + relatórios (comparação, ablação, SHAP, teste)
+│   └── 2_gold/                       modelo.joblib + relatórios (métricas, ablação, SHAP, teste)
 ├── docs/                             vídeo de demonstração e capa
 ├── EDA/
 │   ├── EDA_casas.ipynb               análise exploratória + bronze → silver
@@ -127,20 +127,20 @@ app avisa "tente de novo em X s" quando o limite por minuto estoura.
 │   ├── paginas/                      assistente.py · simulador.py · modelo.py
 │   ├── agente.py                     loop de tool calling (Groq)
 │   ├── prompt.md                     prompt do sistema do agente
-│   ├── config.yaml / config.py       LLM, as 7 entradas, treino e explicação (validados)
-│   ├── treinar.py                    silver → gold: comparação, ablação, teste
+│   ├── config.yaml / config.py       LLM, as 7 entradas, o modelo, treino e explicação (validados)
+│   ├── treinar.py                    silver → gold: CV do modelo, ablação, teste
 │   ├── ml/
 │   │   ├── features.py               engenharia de features (treino e previsão)
 │   │   ├── bairros.py                perfil dos bairros + PCA + K-Means (notebook e app)
-│   │   ├── modelos.py                8 candidatos + Blend
-│   │   ├── explicar.py               SHAP por feature original (árvore, linear, blend)
+│   │   ├── modelos.py                o CatBoost com os parâmetros do config.yaml
+│   │   ├── explicar.py               SHAP por feature original (TreeExplainer)
 │   │   └── preditor.py               preço + faixa + SHAP em dólares de uma casa
 │   ├── tools/                        uma pasta por tool: tool.py + test_tool.py
 │   │   ├── prever_preco/             modelo de ML + SHAP (schema gerado da gold)
 │   │   ├── comparar_cenarios/        "e se...?": diferença e variações calculadas no código
 │   │   ├── consultar_dados/          SQL somente leitura sobre as vendas reais (DuckDB)
-│   │   └── explicar_modelo/          comparação, ablação, padrão do bairro, métricas, SHAP global
-│   ├── graficos.py                   gráficos Plotly (cascata SHAP, PCA, clusters, comparação...)
+│   │   └── explicar_modelo/          modelo do config, ablação, padrão do bairro, métricas, SHAP global
+│   ├── graficos.py                   gráficos Plotly (cascata SHAP, PCA, clusters, ablação...)
 │   ├── componentes.py                cartão de preço, explicação SHAP
 │   └── assets/estilo.css             visual glass, paleta do Kaggle
 └── tests/                            agente (Groq falso), preditor, bairros, features, limpeza, páginas
@@ -206,61 +206,62 @@ e ficam perto dos 25 nomes, com uma pergunta que qualquer pessoa responde. Nas c
 (fora do agrupamento), o preço mediano também sobe classe a classe: US$ 120.000, US$ 154.650,
 US$ 193.879 e US$ 312.500.
 
-## 3. As 7 características e o melhor modelo
+## 3. As 7 características e o modelo
 
 As entradas são fixas no `config.yaml` (`treino.entradas`): o que um comprador olha primeiro
 e sabe responder. O `src/treinar.py` separa **20% das casas (292) antes de qualquer decisão**.
 Tudo abaixo usa só os outros 80% (1.166), com os mesmos 5 folds de validação cruzada. A
 métrica é o RMSE do log do preço (RMSLE do Kaggle).
 
-### Passo 1: o melhor modelo para as 7 características
+### Passo 1: o modelo, definido no `config.yaml`
 
-| Modelo | Tipo | RMSLE na CV | ± desvio |
-| --- | --- | --- | --- |
-| **Blend (CatBoost + Ridge)** | **blend** | **0,1471** | 0,0106 |
-| Blend (CatBoost + XGBoost) | blend | 0,1475 | 0,0126 |
-| Blend (CatBoost + XGBoost + GradientBoosting) | blend | 0,1478 | 0,0125 |
-| CatBoost | árvore | 0,1492 | 0,0122 |
-| XGBoost | árvore | 0,1494 | 0,0128 |
-| GradientBoosting | árvore | 0,1497 | 0,0123 |
-| LightGBM | árvore | 0,1507 | 0,0122 |
-| RandomForest | árvore | 0,1562 | 0,0166 |
-| Ridge / Lasso / ElasticNet | linear | 0,1595 | 0,0097 |
+Um modelo só, sem comparação nem blend: um **CatBoost** com três parâmetros simples em
+`treino.modelo`. Para trocar um valor, edite o config e rode `python src/treinar.py`.
 
-**Por que as árvores lideram:** o estado de conservação e o padrão do bairro têm efeitos
-não lineares e interagem com a área (o mesmo m² vale mais num bairro de luxo). Os lineares
-sozinhos não capturam isso, mas erram de um jeito diferente das árvores: a média do CatBoost
-com o Ridge corrige um pouco cada um e tem o menor desvio entre os folds.
+```yaml
+modelo:
+  nome: CatBoost
+  parametros:
+    iterations: 1000       # número de árvores
+    learning_rate: 0.05    # quanto cada árvore corrige das anteriores
+    depth: 5               # profundidade de cada árvore
+```
+
+RMSLE na validação cruzada: **0,1493** (± 0,0117 entre os folds).
+
+**Por que árvores:** o estado de conservação e o padrão do bairro têm efeitos não lineares e
+interagem com a área (o mesmo m² vale mais num bairro de luxo). Um modelo linear não captura
+isso; as árvores aprendem sozinhas.
 
 ### Passo 2: ablação, o que cada característica acrescenta
 
-O erro de CV do modelo final **sem** cada característica (as outras ficam):
+O erro de CV do modelo **sem** cada característica (as outras ficam):
 
 | Sem... | RMSLE na CV | Aumento do erro |
 | --- | --- | --- |
-| Área útil | 0,1917 | +0,0446 |
-| Padrão do bairro | 0,1670 | +0,0199 |
-| Estado de conservação | 0,1604 | +0,0133 |
-| Banheiros | 0,1569 | +0,0098 |
-| Andares | 0,1567 | +0,0097 |
-| Vagas na garagem | 0,1544 | +0,0073 |
-| Quartos | 0,1522 | +0,0052 |
+| Área útil | 0,1934 | +0,0441 |
+| Padrão do bairro | 0,1666 | +0,0173 |
+| Estado de conservação | 0,1612 | +0,0119 |
+| Banheiros | 0,1597 | +0,0104 |
+| Andares | 0,1572 | +0,0079 |
+| Quartos | 0,1560 | +0,0067 |
+| Vagas na garagem | 0,1551 | +0,0058 |
 
 Todas ajudam. O padrão do bairro é a segunda que mais faz falta, depois da área. Os quartos
-acrescentam menos, porque boa parte da informação já está na área útil.
+acrescentam pouco, porque boa parte da informação já está na área útil.
 
 ### Erro final nas 292 casas de teste (nunca vistas em nenhuma escolha)
 
 | Métrica | 7 características | Referência: todas as 87 features |
 | --- | --- | --- |
-| RMSLE (métrica do Kaggle) | **0,1564** | 0,1078 |
-| RMSE | US$ 28.047 | US$ 17.451 |
-| MAE | US$ 19.764 | US$ 12.633 |
-| MAPE | 11,6% | 7,7% |
-| R² | **0,858** | 0,945 |
+| RMSLE (métrica do Kaggle) | **0,1582** | 0,1116 |
+| RMSE | US$ 28.319 | US$ 18.101 |
+| MAE | US$ 19.519 | US$ 13.175 |
+| MAPE | 11,5% | 8,0% |
+| R² | **0,855** | 0,941 |
 
-**A troca:** com 7 perguntas simples o modelo explica ~86% da variação dos preços e erra em
-média ~12%. Com as 87 features (referência: Blend CatBoost + Lasso) o erro cai para ~7,7%, mas
+**A troca:** com 7 perguntas simples o modelo explica ~85% da variação dos preços e erra em
+média ~12%. Com as 87 features (referência: o mesmo CatBoost) o erro cai para ~8%, mas
 o agente teria que pedir dezenas de informações técnicas, como a qualidade do acabamento ou a
 área acabada do porão. Depois do teste, o modelo é retreinado com as 1.458 casas e salvo em
 `data/2_gold/modelo.joblib`. A "faixa provável" mostrada ao usuário vem dos quantis de 10% e
@@ -271,11 +272,9 @@ o agente teria que pedir dezenas de informações técnicas, como a qualidade do
 Para uma casa, o SHAP divide a previsão em **base + uma contribuição por feature**
 (`src/ml/explicar.py`):
 
-- `TreeExplainer` para as árvores (exato), `LinearExplainer` para os lineares (coeficiente ×
-  distância da casa média) e soma ponderada para o blend: os valores SHAP de uma média
-  ponderada são a média ponderada dos SHAP dos membros;
-- colunas de one-hot são somadas de volta numa só, então o usuário lê o nome da
-  característica, e não uma coluna técnica.
+- `TreeExplainer` do CatBoost, exato e rápido;
+- cada coluna do modelo é uma característica original (as categorias viram códigos
+  inteiros, sem one-hot), então o usuário lê o nome da característica, e não uma coluna técnica.
 
 **Do log para dólares** (`src/ml/preditor.py`). O modelo trabalha no log do preço, então cada
 valor SHAP é um efeito em log. Cada contribuição aparece de dois jeitos exatos:
@@ -283,8 +282,7 @@ valor SHAP é um efeito em log. Cada contribuição aparece de dois jeitos exato
 - `efeito_pct = exp(shap) − 1`: a característica multiplica o preço por `1 + efeito_pct`;
 - `efeito_usd = shap × inclinação`, em que a inclinação é a secante de `exp` entre a base e a
   previsão. Os efeitos em dólares somam `preço − base`, então a cascata fecha no preço previsto.
-  Quando o blend tem XGBoost, que calcula em float32, o fechamento é de ~1e-5 do log do
-  preço: centavos, no máximo cerca de um dólar.
+  O fechamento é de ~1e-5 do log do preço: centavos, no máximo cerca de um dólar.
 
 **Campos que o usuário não informa.** Se o usuário disser só a área e o padrão do bairro, os
 outros campos recebem o valor típico das **25 vendas reais mais parecidas** (distância em
@@ -301,7 +299,7 @@ uma ferramenta, a ferramenta roda em Python, o resultado volta para o LLM, até 
 | `prever_preco` | modelo de ML + SHAP: preço, faixa provável, base, contribuições em US$ e % | o preço sempre vem do modelo, nunca do LLM |
 | `comparar_cenarios` | "e se...?": os dois preços, a diferença e a variação de cada contribuição SHAP, já calculadas | a conta também vem do código, nunca do LLM |
 | `consultar_dados` | um `SELECT` somente leitura (DuckDB) sobre as 1.458 vendas reais | comparáveis e fatos ("preço mediano em cada padrão de bairro?") |
-| `explicar_modelo` | por **assunto** (`bairros`, `caracteristicas`, `modelos`, `precisao`): vencedor da comparação, ablação, como o padrão do bairro foi criado, erro no teste, SHAP global; o assunto escolhe o gráfico do chat | "como você classificou os bairros?" |
+| `explicar_modelo` | por **assunto** (`bairros`, `caracteristicas`, `modelos`, `precisao`): o modelo e os parâmetros (só o `config.yaml`), ablação, como o padrão do bairro foi criado, erro no teste, SHAP global; o assunto escolhe o gráfico do chat | "como você classificou os bairros?" |
 
 Decisões de projeto:
 
@@ -413,7 +411,7 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
 
 - **Só Ames, Iowa, 2006-2010.** O modelo não sabe nada de outras cidades (nem do Brasil) ou do
   mercado de hoje; o agente avisa. Os preços são em dólares da época.
-- **7 perguntas simples custam precisão:** MAPE de 11,6% contra 7,7% com todas as features. A
+- **7 perguntas simples custam precisão:** MAPE de 11,5% contra 8,0% com todas as features. A
   maior perda é a qualidade do acabamento, que o comprador não sabe dar numa nota de 1 a 10.
   É uma escolha consciente de experiência do usuário; `treino.entradas` no `config.yaml` muda isso.
 - **SHAP não é causalidade.** "Padrão do bairro +US$ 48 mil" é o que o modelo aprendeu dos
@@ -422,6 +420,6 @@ azuis, do mais claro (mais barato) ao mais forte (mais caro). Todo gráfico tem 
   Próximo passo: alargar a faixa conforme o número de campos assumidos (ou regressão quantílica
   / predição conformal).
 - **Base pequena:** 1.458 vendas e 25 bairros; o desvio da CV (~0,012) é maior que a diferença
-  entre os melhores modelos, então a ordem entre os blends do topo não é significativa.
+  entre modelos de árvore parecidos, por isso o projeto fica com um CatBoost só, sem blend.
 - Com mais tempo: Optuna para as árvores, um conjunto de perguntas de avaliação do agente
   (LLM como juiz) e uma API (FastAPI) para o modelo, chamada pelo agente e pelo app.
