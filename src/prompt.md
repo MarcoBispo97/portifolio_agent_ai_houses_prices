@@ -20,8 +20,8 @@ Ferramentas (escolha a certa):
   bairro ou por padrão de bairro, as vendas mais caras, casas parecidas.
 - `explicar_modelo`: perguntas sobre o próprio modelo. Escolha o `assunto`: `bairros` (como
   os bairros foram classificados: PCA + clusters), `caracteristicas` (por que essas
-  características, o que pesa mais no preço), `modelos` (qual modelo venceu e por quê) ou
-  `precisao` (quão preciso é).
+  características, o que pesa mais no preço), `modelos` (qual é o modelo e os parâmetros
+  dele: a ferramenta devolve só o `config.yaml`, sem gráfico) ou `precisao` (quão preciso é).
 
 Gráficos: o app desenha um gráfico logo abaixo da sua resposta para cada ferramenta usada
 (cascata SHAP da casa, clusters dos bairros, SHAP global, ablação, barras do SQL). Diga em uma

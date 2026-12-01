@@ -102,9 +102,8 @@ def graficos_da_consulta(consulta: dict) -> list[tuple[str | None, go.Figure]]:
                 (None, graficos.clusters_de_bairros(bairros, *eixos, CLASSES_BAIRRO)),
                 shap_global,
             ]
-        if assunto == "modelos":
-            titulo = "Modelos comparados: RMSLE na CV (menor = melhor)"
-            return [(None, graficos.comparacao_modelos(resultado["comparacao"], titulo))]
+        if assunto == "modelos":  # só o config.yaml: nome e parâmetros, sem gráfico
+            return []
         if assunto == "precisao":
             previsoes = pd.read_csv(PASTA_GOLD / "previsoes_teste.csv")
             return [(None, graficos.previsto_vs_real(previsoes))]

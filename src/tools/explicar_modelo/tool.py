@@ -1,8 +1,9 @@
 """Tool ``explicar_modelo``: como o modelo foi escolhido e o que pesa no preço em geral.
 
-Lê os relatórios que o ``src/treinar.py`` grava na camada gold: comparação de modelos,
-ablação das características do comprador, métricas no teste e importância SHAP global, além
-dos padrões de bairro da silver (PCA + K-Means do ``EDA/EDA_bairros.ipynb``).
+Lê os relatórios que o ``src/treinar.py`` grava na camada gold: ablação das características
+do comprador, métricas no teste e importância SHAP global, além dos padrões de bairro da
+silver (PCA + K-Means do ``EDA/EDA_bairros.ipynb``). Perguntas sobre qual é o modelo recebem
+só o que está em ``treino.modelo`` no ``config.yaml`` (nome e parâmetros).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
-from config import ARQUIVO_SILVER, PASTA_GOLD
+from config import ARQUIVO_SILVER, CONFIG, PASTA_GOLD
 from ml.bairros import VARIAVEIS_PERFIL
 from ml.features import CLASSES_BAIRRO, COLUNA_CLASSE_BAIRRO
 
@@ -24,14 +25,14 @@ NOME = "explicar_modelo"
 ASSUNTOS = {
     "bairros": "como os bairros foram classificados (PCA + K-Means): clusters + SHAP global",
     "caracteristicas": "por que essas características e o que pesa no preço: SHAP + ablação",
-    "modelos": "qual modelo venceu e por quê: comparação dos modelos",
+    "modelos": "qual é o modelo e os parâmetros dele (só o config.yaml, sem gráfico)",
     "precisao": "quão preciso é o modelo: previsto x real nas casas de teste",
 }
 ASSUNTO_PADRAO = "caracteristicas"
 SCHEMA = {
     "name": NOME,
-    "description": "Fatos sobre o modelo de ML: qual modelo venceu a comparação e por quê "
-    "(erro de validação cruzada de cada candidato), quais características do comprador ele "
+    "description": "Fatos sobre o modelo de ML: qual é o modelo e os parâmetros dele (do "
+    "config.yaml), quais características do comprador ele "
     "usa e quanto cada uma ajuda (ablação), como o padrão do bairro foi criado (PCA + "
     "clusters), o erro em casas nunca vistas no treino e a importância SHAP global (o que "
     "pesa no preço em geral). O app mostra um gráfico do assunto escolhido junto da resposta.",
@@ -54,15 +55,13 @@ def carregar_relatorios() -> dict:
     """Lê os relatórios de treino da camada gold.
 
     Returns:
-        ``{"metricas", "comparacao", "comparacao_todas", "ablacao", "importancia", "bairros"}``.
+        ``{"metricas", "ablacao", "importancia", "bairros"}``.
 
     Raises:
         FileNotFoundError: Se o modelo ainda não foi treinado.
     """
     return {
         "metricas": json.loads((PASTA_GOLD / "metricas.json").read_text(encoding="utf-8")),
-        "comparacao": pd.read_csv(PASTA_GOLD / "comparacao_modelos.csv"),
-        "comparacao_todas": pd.read_csv(PASTA_GOLD / "comparacao_todas_features.csv"),
         "ablacao": pd.read_csv(PASTA_GOLD / "ablacao_entradas.csv"),
         "importancia": pd.read_csv(PASTA_GOLD / "importancia_global.csv"),
         "bairros": pd.read_csv(ARQUIVO_SILVER.parent / "classes_bairro.csv"),
@@ -121,16 +120,20 @@ def executar(args: dict, recursos: Recursos) -> tuple:
     """Resume os relatórios para o LLM.
 
     Args:
-        args: ``assunto`` (opcional): escolhe o gráfico que o chat mostra.
+        args: ``assunto`` (opcional): escolhe o gráfico que o chat mostra; ``modelos``
+            devolve só o modelo do ``config.yaml``.
         recursos: Não usado; existe para seguir o contrato das tools.
 
     Returns:
         ``(relatórios + assunto para a tela, JSON para o LLM)``.
     """
     relatorios = {**carregar_relatorios(), "assunto": assunto_de(args)}
+    if relatorios["assunto"] == "modelos":  # qual é o modelo: só o config.yaml
+        modelo = {"fonte": "src/config.yaml", **CONFIG["treino"]["modelo"]}
+        return relatorios, json.dumps(modelo, ensure_ascii=False)
     metricas, bairros = relatorios["metricas"], relatorios["bairros"]
     resumo = {
-        "melhor_modelo": metricas["nome_modelo"],
+        "modelo": metricas["nome_modelo"],
         "metrica": "RMSE do log do preço = RMSLE do Kaggle; quanto menor, melhor",
         "casas": {"treino": metricas["n_treino"], "teste": metricas["n_teste"]},
         "caracteristicas_escolhidas": metricas["entradas"],
@@ -160,9 +163,6 @@ def executar(args: dict, recursos: Recursos) -> tuple:
         "teste_caracteristicas_do_comprador": metricas["teste"],
         "teste_todas_as_features": metricas["teste_todas_features"],
         "preco_base_usd": round(metricas["preco_base"]),
-        "comparacao_modelos_cv": relatorios["comparacao"][["modelo", "tipo", "cv_rmse"]]
-        .round(4)
-        .to_dict("records"),
         "importancia_global": relatorios["importancia"][["rotulo", "efeito_tipico_pct"]].to_dict(
             "records"
         ),
