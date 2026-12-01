@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from config import PASTA_GOLD
+from config import CONFIG, PASTA_GOLD
 from tools import Recursos
 from tools.explicar_modelo import tool
 
@@ -13,12 +13,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_resumo_tem_o_vencedor_o_erro_e_as_7_caracteristicas():
+def test_resumo_tem_o_modelo_o_erro_e_as_7_caracteristicas():
     _, texto = tool.executar({}, Recursos(None, None))
     resumo = json.loads(texto)
-    comparacao = resumo["comparacao_modelos_cv"]
-    assert resumo["melhor_modelo"] == comparacao[0]["modelo"]  # ordenado, melhor primeiro
-    assert comparacao[0]["cv_rmse"] == min(linha["cv_rmse"] for linha in comparacao)
+    assert resumo["modelo"] == "CatBoost"
+    assert "comparacao_modelos_cv" not in resumo  # um modelo só, sem comparação
     assert len(resumo["caracteristicas_escolhidas"]) == 7
     assert len(resumo["ablacao_erro_sem_cada_uma"]) == 7
     assert 0 < resumo["teste_caracteristicas_do_comprador"]["rmsle"] < 0.25
@@ -45,3 +44,9 @@ def test_assunto_escolhe_o_grafico_e_tem_padrao():
     assert tool.assunto_de({"assunto": "inventado"}) == "caracteristicas"
     assunto = tool.SCHEMA["parameters"]["properties"]["assunto"]
     assert assunto["enum"] == ["bairros", "caracteristicas", "modelos", "precisao", None]
+
+
+def test_pergunta_sobre_o_modelo_devolve_so_o_config_yaml():
+    relatorios, texto = tool.executar({"assunto": "modelos"}, Recursos(None, None))
+    assert relatorios["assunto"] == "modelos"
+    assert json.loads(texto) == {"fonte": "src/config.yaml", **CONFIG["treino"]["modelo"]}

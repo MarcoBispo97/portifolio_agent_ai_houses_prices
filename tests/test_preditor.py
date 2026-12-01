@@ -8,8 +8,7 @@ from ml.preditor import PreditorDePreco, inclinacao_secante
 
 pytestmark = pytest.mark.skipif(not ARQUIVO_MODELO.exists(), reason="rode python src/treinar.py")
 
-# O XGBoost calcula em float32, então o SHAP dele fecha com ~1e-5 do log do preço (centavos
-# até cerca de um dólar); a parte linear é exata.
+# O SHAP das árvores fecha com ~1e-5 do log do preço (centavos até cerca de um dólar).
 FECHAMENTO = 1e-4
 
 
