@@ -140,22 +140,33 @@ def test_pergunta_sobre_os_bairros_mostra_clusters_e_shap_no_chat(monkeypatch):
     assert titulos[1].startswith("O que pesa no preço")  # SHAP global
 
 
-def test_pergunta_sobre_os_parametros_mostra_o_config_yaml_no_chat(monkeypatch):
+@pytest.mark.parametrize("assuntos", [["modelos"], ["modelos", "precisao"]])
+def test_pergunta_sobre_o_modelo_mostra_o_config_yaml_e_previsto_vs_real(monkeypatch, assuntos):
     from tools.explicar_modelo import tool
 
     monkeypatch.setenv("GROQ_API_KEY", "chave-falsa")
-    relatorios, _ = tool.executar({"assunto": "modelos"}, None)
-    consulta = {"tool": "explicar_modelo", "entrada": "", "resultado": relatorios, "retorno": ""}
+    consultas = [
+        {
+            "tool": "explicar_modelo",
+            "entrada": "",
+            "resultado": tool.executar({"assunto": assunto}, None)[0],
+            "retorno": "",
+            "erro": None,
+        }
+        for assunto in assuntos
+    ]
     app = AppTest.from_file(str(PAGINAS / "assistente.py"), default_timeout=60)
     app.session_state["mensagens"] = [
-        {"role": "user", "content": "Quais são os parâmetros?"},
-        {"role": "assistant", "content": "CatBoost.", "consultas": [consulta | {"erro": None}]},
+        {"role": "user", "content": "Qual modelo você usa e qual é a precisão dele?"},
+        {"role": "assistant", "content": "CatBoost.", "consultas": consultas},
     ]
     app.run()
     assert not app.exception
-    assert [c.value for c in app.code] == [relatorios["config_modelo"]]
+    assert [c.value for c in app.code] == [consultas[0]["resultado"]["config_modelo"]]
     assert app.code[0].language == "yaml"
-    assert titulos_dos_graficos(app) == []  # sem gráfico
+    assert titulos_dos_graficos(app) == [  # uma vez só, mesmo com modelos + precisao
+        "Casas de teste (nunca vistas no treino): previsto vs real"
+    ]
 
 
 def test_resultado_do_sql_vira_grafico_de_barras_no_chat(monkeypatch):
