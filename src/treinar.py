@@ -1,15 +1,16 @@
-"""Pipeline de treino (silver -> gold): o melhor modelo para as 6 características do comprador.
+"""Pipeline de treino (silver -> gold): o modelo do ``config.yaml`` e as entradas do comprador.
 
 As entradas são o que um comprador olha primeiro e sabe responder: área útil, quartos,
-banheiros, vagas na garagem, estado de conservação e andares (``treino.entradas`` no
-``config.yaml``). Etapas, todas na parte de treino (a de teste só é usada na etapa 4):
+banheiros, vagas na garagem, estado de conservação, andares e padrão do bairro
+(``treino.entradas`` no ``config.yaml``). O modelo é um só, também no ``config.yaml``
+(``treino.modelo``: nome e parâmetros), sem comparação nem blend. Etapas, todas na parte de
+treino (a de teste só é usada na etapa 3):
 
-1. referência: compara 8 modelos + blends com TODAS as features (mesmos K folds; RMSE do
-   log = RMSLE), para saber quanto se perde pedindo só 6 informações;
-2. compara os 8 modelos + blends só com as 6 características e fica com o melhor;
-3. ablação: o erro de CV sem cada característica, para mostrar quanto cada uma acrescenta;
-4. mede o erro final uma única vez nas casas de teste, nunca vistas;
-5. retreina com todas as casas e salva o modelo e os relatórios em ``data/2_gold``.
+1. validação cruzada do modelo com as características (RMSE do log = RMSLE);
+2. ablação: o erro de CV sem cada característica, para mostrar quanto cada uma acrescenta;
+3. mede o erro final uma única vez nas casas de teste, nunca vistas (e, como referência, o
+   mesmo modelo com TODAS as features, para saber quanto se perde pedindo poucas informações);
+4. retreina com todas as casas e salva o modelo e os relatórios em ``data/2_gold``.
 
 Rodar a partir da raiz do projeto:
     python src/treinar.py
@@ -21,14 +22,13 @@ import json
 import time
 import warnings
 from datetime import datetime
-from itertools import combinations
 
 import joblib
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, r2_score
-from sklearn.model_selection import GridSearchCV, KFold, cross_val_predict, train_test_split
+from sklearn.model_selection import KFold, cross_val_predict, train_test_split
 
 from config import ARQUIVO_MODELO, ARQUIVO_SILVER, CONFIG, PASTA_GOLD
 from ml.explicar import ExplicadorShap
@@ -43,21 +43,28 @@ from ml.features import (
     rotulo,
     significado,
 )
-from ml.modelos import CANDIDATOS, criar_modelo, criar_pipeline, tipo_de
+from ml.modelos import criar_modelo
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
 TREINO = CONFIG["treino"]
 SEMENTE = TREINO["semente"]
-LINHAS_FUNDO = 100  # casas guardadas com o modelo como base do SHAP linear
+NOME_MODELO = TREINO["modelo"]["nome"]
+PARAMETROS = TREINO["modelo"].get("parametros") or {}
 ENTRADAS = TREINO["entradas"]
 BAIRRO = "Neighborhood"
 
-GRADES_LINEARES = {
-    "Ridge": {"alpha": [1, 3, 5, 10, 15, 20, 30]},
-    "Lasso": {"alpha": [0.0001, 0.0002, 0.0003, 0.0005, 0.0008, 0.001]},
-    "ElasticNet": {"alpha": [0.0003, 0.0005, 0.0008, 0.001, 0.002], "l1_ratio": [0.3, 0.5, 0.7]},
-}
+
+def novo_modelo(X: pd.DataFrame):
+    """O modelo do ``config.yaml``, não treinado, para as colunas de ``X``.
+
+    Args:
+        X: Tabela de features.
+
+    Returns:
+        Pipeline não treinado.
+    """
+    return criar_modelo(X, PARAMETROS, SEMENTE)
 
 
 def rmse(y_real, y_previsto) -> float:
@@ -73,116 +80,38 @@ def rmse(y_real, y_previsto) -> float:
     return float(np.sqrt(np.mean((np.asarray(y_real) - np.asarray(y_previsto)) ** 2)))
 
 
-def erros_por_fold(y: pd.Series, oof: np.ndarray, folds: KFold) -> np.ndarray:
-    """RMSE de cada fold a partir das previsões fora do fold.
+def erros_cv(X: pd.DataFrame, y: pd.Series, folds: KFold) -> np.ndarray:
+    """RMSE de cada fold, com cada casa prevista por um modelo que não a viu.
 
     Args:
+        X: Features de treino.
         y: ``log1p(SalePrice)`` real.
-        oof: Previsões fora do fold (cada casa prevista por um modelo que não a viu).
-        folds: O divisor usado para gerar ``oof``.
+        folds: Divisor da validação cruzada.
 
     Returns:
         Um RMSE por fold.
     """
+    oof = cross_val_predict(novo_modelo(X), X, y, cv=folds)
     return np.array([rmse(y.iloc[teste], oof[teste]) for _, teste in folds.split(y)])
 
 
-def ajustar_lineares(X: pd.DataFrame, y: pd.Series, folds: KFold) -> dict:
-    """Escolhe a regularização dos modelos lineares com grid search + validação cruzada.
-
-    Args:
-        X: Features de treino.
-        y: Alvo de treino (log do preço).
-        folds: Divisor da validação cruzada.
-
-    Returns:
-        ``{nome do modelo: melhores hiperparâmetros}``.
-    """
-    melhores = {}
-    for nome, grade in GRADES_LINEARES.items():
-        busca = GridSearchCV(
-            criar_pipeline(nome, X),
-            {f"modelo__{k}": v for k, v in grade.items()},
-            cv=folds,
-            scoring="neg_root_mean_squared_error",
-            n_jobs=-1,
-        ).fit(X, y)
-        melhores[nome] = {k.removeprefix("modelo__"): v for k, v in busca.best_params_.items()}
-    return melhores
-
-
-def comparar_modelos(X: pd.DataFrame, y: pd.Series, folds: KFold) -> tuple[pd.DataFrame, dict]:
-    """Ajusta os lineares e valida todos os candidatos e os blends dos melhores.
-
-    Os blends reaproveitam as previsões fora do fold dos membros, sem custo extra.
-
-    Args:
-        X: Features de treino.
-        y: Alvo de treino (log do preço).
-        folds: Divisor da validação cruzada.
-
-    Returns:
-        ``(tabela com modelo, tipo, cv_rmse, cv_desvio e segundos, melhor primeiro;
-        hiperparâmetros ajustados)``.
-    """
-    parametros = ajustar_lineares(X, y, folds)
-    linhas, oof = [], {}
-    for nome in CANDIDATOS:
-        inicio = time.perf_counter()
-        oof[nome] = cross_val_predict(criar_modelo(nome, X, parametros), X, y, cv=folds)
-        erros = erros_por_fold(y, oof[nome], folds)
-        segundos = time.perf_counter() - inicio
-        linhas.append([nome, tipo_de(nome), erros.mean(), erros.std(), segundos])
-        print(f"  {nome:16s} CV RMSLE {erros.mean():.4f} ± {erros.std():.4f}  ({segundos:.0f}s)")
-
-    individuais = pd.DataFrame(
-        linhas, columns=["modelo", "tipo", "cv_rmse", "cv_desvio", "segundos"]
-    )
-    individuais = individuais.sort_values("cv_rmse")
-    ordem = {nome: i for i, nome in enumerate(individuais["modelo"])}
-    melhor_linear = individuais.loc[individuais.tipo == "linear", "modelo"].iloc[0]
-    melhor_arvore = individuais.loc[individuais.tipo == "arvore", "modelo"].iloc[0]
-    top3 = individuais["modelo"].head(3).tolist()
-    blends = {(melhor_linear, melhor_arvore), *combinations(top3, 2), tuple(top3)}
-    for membros in sorted({tuple(sorted(b, key=ordem.get)) for b in blends}):
-        nome = f"Blend({'+'.join(membros)})"
-        erros = erros_por_fold(y, np.mean([oof[m] for m in membros], axis=0), folds)
-        segundos = individuais.set_index("modelo").loc[list(membros), "segundos"].sum()
-        linhas.append([nome, "blend", erros.mean(), erros.std(), segundos])
-        print(f"  {nome:38s} CV RMSLE {erros.mean():.4f} ± {erros.std():.4f}")
-
-    tabela = pd.DataFrame(linhas, columns=["modelo", "tipo", "cv_rmse", "cv_desvio", "segundos"])
-    return tabela.sort_values("cv_rmse").reset_index(drop=True), parametros
-
-
-def _erro_cv(nome_modelo, X, y, folds, parametros, entradas) -> float:
+def _erro_cv(X: pd.DataFrame, y: pd.Series, folds: KFold, entradas: list[str]) -> float:
     """Erro de CV do modelo usando só as features que as entradas permitem calcular.
 
     Args:
-        nome_modelo: Modelo avaliado.
         X: Features de treino (todas).
         y: Alvo de treino.
         folds: Divisor da validação cruzada.
-        parametros: Hiperparâmetros ajustados.
         entradas: Colunas brutas informadas pelo usuário.
 
     Returns:
         RMSLE médio dos folds.
     """
-    features = features_das_entradas(entradas)
-    modelo = criar_modelo(nome_modelo, X[features], parametros)
-    oof = cross_val_predict(modelo, X[features], y, cv=folds)
-    return float(erros_por_fold(y, oof, folds).mean())
+    return float(erros_cv(X[features_das_entradas(entradas)], y, folds).mean())
 
 
 def ablacao(
-    nome_modelo: str,
-    X: pd.DataFrame,
-    y: pd.Series,
-    folds: KFold,
-    parametros: dict,
-    entradas: list[str],
-    erro_com_todas: float,
+    X: pd.DataFrame, y: pd.Series, folds: KFold, entradas: list[str], erro_com_todas: float
 ) -> pd.DataFrame:
     """Quanto o erro de CV sobe quando cada entrada sai (as outras ficam).
 
@@ -190,11 +119,9 @@ def ablacao(
     de outra (ex.: quartos e área útil) acrescenta pouco, mesmo sendo importante sozinha.
 
     Args:
-        nome_modelo: Melhor modelo com as entradas.
         X: Features de treino (todas).
         y: Alvo de treino.
         folds: Divisor da validação cruzada.
-        parametros: Hiperparâmetros ajustados.
         entradas: As características do comprador.
         erro_com_todas: CV RMSLE do modelo com todas as entradas.
 
@@ -203,8 +130,7 @@ def ablacao(
         mais faz falta primeiro.
     """
     erros = Parallel(n_jobs=4)(
-        delayed(_erro_cv)(nome_modelo, X, y, folds, parametros, [e for e in entradas if e != c])
-        for c in entradas
+        delayed(_erro_cv)(X, y, folds, [e for e in entradas if e != c]) for c in entradas
     )
     tabela = pd.DataFrame(
         {
@@ -324,48 +250,38 @@ def main() -> None:
         f"{len(X_treino)} casas para treino, {len(X_teste)} para teste, {X_todas.shape[1]} features"
     )
 
-    print("\n1. Referência: comparando modelos com TODAS as features")
-    comparacao_todas, param_todas = comparar_modelos(X_treino, y_treino, folds)
-    melhor_todas = comparacao_todas.loc[0, "modelo"]
-    print(f"  -> melhor com todas: {melhor_todas}")
+    print(f"\n1. Validação cruzada do {NOME_MODELO} {PARAMETROS} com {features}")
+    erros = erros_cv(X_treino[features], y_treino, folds)
+    print(f"  CV RMSLE {erros.mean():.4f} ± {erros.std():.4f}")
 
-    print(f"\n2. Comparando modelos só com as {len(entradas)} características: {features}")
-    comparacao, parametros = comparar_modelos(X_treino[features], y_treino, folds)
-    melhor = comparacao.loc[0, "modelo"]
-    print(f"  -> melhor modelo final: {melhor}")
+    print("\n2. Ablação: o erro sem cada característica")
+    tabela_ablacao = ablacao(X_treino, y_treino, folds, entradas, erros.mean())
 
-    print("\n3. Ablação: o erro sem cada característica")
-    tabela_ablacao = ablacao(
-        melhor, X_treino, y_treino, folds, parametros, entradas, comparacao.loc[0, "cv_rmse"]
-    )
-
-    print("\n4. Medindo nas casas de teste (nunca vistas)")
-    modelo_teste = criar_modelo(melhor, X_treino[features], parametros)
-    previsto = modelo_teste.fit(X_treino[features], y_treino).predict(X_teste[features])
+    print("\n3. Medindo nas casas de teste (nunca vistas)")
+    modelo_teste = novo_modelo(X_treino[features]).fit(X_treino[features], y_treino)
+    previsto = modelo_teste.predict(X_teste[features])
     metricas = metricas_de_preco(y_teste, previsto)
-    referencia = criar_modelo(melhor_todas, X_treino, param_todas).fit(X_treino, y_treino)
+    referencia = novo_modelo(X_treino).fit(X_treino, y_treino)  # mesmo modelo, todas as features
     metricas_todas = metricas_de_preco(y_teste, referencia.predict(X_teste))
     residuos = y_teste - previsto
     baixo, alto = CONFIG["explicacao"]["intervalo"]
     print(f"  {len(entradas)} características: {metricas}")
     print(f"  todas as features:  {metricas_todas}")
 
-    print("\n5. Retreinando com todas as casas e salvando a camada gold")
-    modelo = criar_modelo(melhor, X_todas[features], parametros).fit(X_todas[features], y_todas)
-    fundo = X_todas[features].sample(LINHAS_FUNDO, random_state=SEMENTE)
-    base, shap_todas = ExplicadorShap(modelo, fundo).explicar(X_todas[features])
+    print("\n4. Retreinando com todas as casas e salvando a camada gold")
+    modelo = novo_modelo(X_todas[features]).fit(X_todas[features], y_todas)
+    base, shap_todas = ExplicadorShap(modelo).explicar(X_todas[features])
 
     PASTA_GOLD.mkdir(parents=True, exist_ok=True)
     for antigo in PASTA_GOLD.glob("*"):  # a gold é sempre recriada inteira
         antigo.unlink()
     pacote = {
         "modelo": modelo,
-        "nome_modelo": melhor,
+        "nome_modelo": NOME_MODELO,
         "features": features,
         "entradas": entradas,
         "esquema_entradas": esquema_das_entradas(silver, entradas),
         "tipicos": valores_tipicos(silver),
-        "fundo": fundo,
         "quantis_residuos": [float(residuos.quantile(baixo)), float(residuos.quantile(alto))],
         "referencia": silver.drop(columns=[ID, ALVO]),  # completa campos (vendas parecidas)
         "treinado_em": datetime.now().isoformat(timespec="seconds"),
@@ -375,8 +291,6 @@ def main() -> None:
         json.dumps(pacote["esquema_entradas"], indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
-    comparacao.round(5).to_csv(PASTA_GOLD / "comparacao_modelos.csv", index=False)
-    comparacao_todas.round(5).to_csv(PASTA_GOLD / "comparacao_todas_features.csv", index=False)
     tabela_ablacao.round(5).to_csv(PASTA_GOLD / "ablacao_entradas.csv", index=False)
     importancia = shap_todas.abs().mean().sort_values(ascending=False)
     pd.DataFrame(
@@ -395,8 +309,8 @@ def main() -> None:
         }
     ).to_csv(PASTA_GOLD / "previsoes_teste.csv", index=False)
     relatorio = {
-        "nome_modelo": melhor,
-        "melhor_com_todas": melhor_todas,
+        "nome_modelo": NOME_MODELO,
+        "parametros": PARAMETROS,
         "treinado_em": pacote["treinado_em"],
         "n_casas": len(X_todas),
         "n_treino": len(X_treino),
@@ -404,12 +318,11 @@ def main() -> None:
         "n_features_disponiveis": X_todas.shape[1],
         "entradas": entradas,
         "features": features,
-        "cv_rmse": float(comparacao.loc[0, "cv_rmse"]),
-        "cv_rmse_todas": float(comparacao_todas.loc[0, "cv_rmse"]),
+        "cv_rmse": float(erros.mean()),
+        "cv_desvio": float(erros.std()),
         "teste": metricas,
         "teste_todas_features": metricas_todas,
         "preco_base": float(np.expm1(base)),
-        "parametros": parametros,
         "intervalo": CONFIG["explicacao"]["intervalo"],
     }
     (PASTA_GOLD / "metricas.json").write_text(

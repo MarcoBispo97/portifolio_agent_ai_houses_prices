@@ -6,10 +6,8 @@ pandas==3.1.1
 numpy==2.5.5
 pyyaml==6.0.4
 
-# IA clássica: modelo, SHAP (catboost e lightgbm são candidatos importados pelo ml/modelos.py)
+# IA clássica: o modelo (CatBoost) e o SHAP
 scikit-learn==1.9.1
-xgboost==3.4.1
-lightgbm==4.7.0
 catboost==1.2.10
 shap==0.54.1
 joblib==1.6.0

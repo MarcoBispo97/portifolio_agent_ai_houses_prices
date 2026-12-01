@@ -5,6 +5,7 @@
 # EDA (notebook)
 matplotlib==3.11.2
 seaborn==0.13.2
+xgboost==3.4.1                # modelo de teste do EDA_bairros.ipynb
 ipykernel==7.4.0
 
 # testes e lint

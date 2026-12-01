@@ -11,8 +11,8 @@ Cada contribuição aparece de dois jeitos:
   base e a previsão. Os efeitos em dólares somam ``preço - preço_base``, então o gráfico
   cascata fecha no preço previsto.
 
-O SHAP linear é exato; o XGBoost calcula em float32, então a parte dele fecha com ~1e-5 do
-log do preço (centavos, no máximo cerca de um dólar numa casa de US$ 200 mil).
+O ``TreeExplainer`` fecha com a previsão do modelo a menos de ~1e-5 do log do preço
+(centavos, no máximo cerca de um dólar numa casa de US$ 200 mil).
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ class PreditorDePreco:
         self.referencia = pacote["referencia"]
         self.residuo_baixo, self.residuo_alto = pacote["quantis_residuos"]
         self.top = top_contribuicoes or CONFIG["explicacao"]["top_contribuicoes"]
-        self.explicador = ExplicadorShap(self.modelo, pacote["fundo"])
+        self.explicador = ExplicadorShap(self.modelo)
 
     @classmethod
     def carregar(cls, arquivo: Path = ARQUIVO_MODELO) -> PreditorDePreco:

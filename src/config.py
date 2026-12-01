@@ -42,6 +42,8 @@ def carregar_config(arquivo: Path = ARQUIVO_CONFIG) -> dict:
         erros.append("treino.tamanho_teste deve ficar entre 0 e 0,5")
     if treino["folds_cv"] < 2:
         erros.append("treino.folds_cv deve ser pelo menos 2")
+    if treino["modelo"]["nome"] != "CatBoost":  # o projeto usa um modelo só
+        erros.append("treino.modelo.nome deve ser CatBoost")
     entradas = treino["entradas"]
     if not entradas or len(set(entradas)) != len(entradas):
         erros.append("treino.entradas deve ter pelo menos uma coluna, sem repetir")

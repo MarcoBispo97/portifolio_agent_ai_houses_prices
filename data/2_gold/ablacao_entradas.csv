@@ -1,8 +1,8 @@
 caracteristica,rotulo,cv_rmse_sem,aumento_do_erro
-GrLivArea,Área útil (m²),0.19166,0.04458
-NeighborhoodClass,Padrão do bairro,0.167,0.01991
-OverallCond,Estado de conservação (1-10),0.16039,0.01331
-TotalBath,"Banheiros (lavabo = 0,5)",0.15689,0.0098
-Stories,Andares,0.15674,0.00966
-GarageCars,Vagas na garagem,0.15438,0.0073
-BedroomAbvGr,Quartos,0.15224,0.00516
+GrLivArea,Área útil (m²),0.19341,0.0441
+NeighborhoodClass,Padrão do bairro,0.16664,0.01733
+OverallCond,Estado de conservação (1-10),0.16122,0.01191
+TotalBath,"Banheiros (lavabo = 0,5)",0.15969,0.01038
+Stories,Andares,0.15724,0.00793
+BedroomAbvGr,Quartos,0.15602,0.00671
+GarageCars,Vagas na garagem,0.15508,0.00577

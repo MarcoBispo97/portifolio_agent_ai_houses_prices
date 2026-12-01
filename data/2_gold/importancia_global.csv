@@ -1,8 +1,8 @@
 feature,rotulo,shap_medio_abs,efeito_tipico_pct
-GrLivArea,Área útil (m²),0.17344,18.94
-NeighborhoodClass,Padrão do bairro,0.10961,11.58
-TotalBath,"Banheiros (lavabo = 0,5)",0.06108,6.3
-Stories,Andares,0.06055,6.24
-GarageCars,Vagas na garagem,0.0536,5.51
-OverallCond,Estado de conservação (1-10),0.04911,5.03
-BedroomAbvGr,Quartos,0.01706,1.72
+GrLivArea,Área útil (m²),0.15863,17.19
+NeighborhoodClass,Padrão do bairro,0.10672,11.26
+TotalBath,"Banheiros (lavabo = 0,5)",0.06735,6.97
+GarageCars,Vagas na garagem,0.05288,5.43
+Stories,Andares,0.04635,4.74
+OverallCond,Estado de conservação (1-10),0.03737,3.81
+BedroomAbvGr,Quartos,0.02515,2.55

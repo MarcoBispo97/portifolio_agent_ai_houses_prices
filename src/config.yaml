@@ -11,7 +11,13 @@ treino:                      # usado pelo src/treinar.py (silver -> gold); retre
   tamanho_teste: 0.2         # parte das casas separada antes de tudo para medir o erro final
   folds_cv: 5                # folds da validação cruzada usada para comparar modelos
   semente: 42                # mesma semente = mesma divisão e mesmos resultados
-  entradas:                  # o que o comprador informa (e o modelo usa), nesta ordem
+  modelo:                    # o único modelo de preço (sem comparação nem blend)
+    nome: CatBoost
+    parametros:
+      iterations: 1000       # número de árvores
+      learning_rate: 0.05    # quanto cada árvore corrige das anteriores
+      depth: 5               # profundidade de cada árvore
+  entradas:                 # o que o comprador informa (e o modelo usa), nesta ordem
     - GrLivArea              # área útil (pés²)
     - BedroomAbvGr           # quartos
     - TotalBath              # banheiros (lavabo = 0,5)
