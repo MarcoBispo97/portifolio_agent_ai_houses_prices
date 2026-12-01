@@ -25,8 +25,9 @@ import numpy as np
 import pandas as pd
 
 from config import ARQUIVO_MODELO, CONFIG
+from i18n import numero, t
 from ml.explicar import ExplicadorShap
-from ml.features import criar_features, rotulo, significado
+from ml.features import criar_features, nome_do_valor, rotulo, significado
 
 OUTRAS_FEATURES = "Outras features"
 CASAS_PARECIDAS = 25  # vendas reais usadas para completar o que o usuário não informou
@@ -171,7 +172,7 @@ class PreditorDePreco:
             ModeloNaoTreinado: Se o arquivo não existir.
         """
         if not arquivo.exists():
-            raise ModeloNaoTreinado(f"{arquivo.name} não encontrado: rode `python src/treinar.py`.")
+            raise ModeloNaoTreinado(t("previsao.modelo_nao_treinado", arquivo=arquivo.name))
         return cls(joblib.load(arquivo))
 
     def validar(self, casa: dict) -> tuple[dict, list[str]]:
@@ -200,16 +201,21 @@ class PreditorDePreco:
                 continue
             if spec["tipo"] == "numero":
                 try:
-                    numero = float(valor)
+                    valor_numerico = float(valor)
                 except (TypeError, ValueError):
                     erros.append(f"{coluna} deve ser um número, veio {valor!r}")
                     continue
-                if not spec["min"] <= numero <= spec["max"]:
+                if not spec["min"] <= valor_numerico <= spec["max"]:
                     avisos.append(
-                        f"{spec['rotulo']} = {numero:g} está fora da faixa do treino "
-                        f"({spec['min']:g} a {spec['max']:g}): a estimativa é menos confiável."
+                        t(
+                            "previsao.fora_da_faixa",
+                            rotulo=rotulo(coluna),
+                            valor=f"{valor_numerico:g}",
+                            minimo=f"{spec['min']:g}",
+                            maximo=f"{spec['max']:g}",
+                        )
                     )
-                limpas[coluna] = numero
+                limpas[coluna] = valor_numerico
             else:
                 achado = {str(c).lower(): c for c in spec["opcoes"]}.get(str(valor).lower())
                 if achado is None:
@@ -304,13 +310,9 @@ class PreditorDePreco:
             maximo=float(np.expm1(log_preco + self.residuo_alto)),
             preco_base=float(np.expm1(base)),
             contribuicoes=contribuicoes,
-            informados={
-                self.esquema[c]["rotulo"]: self._exibir(c, v) for c, v in informados.items()
-            },
+            informados={rotulo(c): self._exibir(c, v) for c, v in informados.items()},
             assumidos={
-                self.esquema[c]["rotulo"]: self._exibir(c, perfil[c])
-                for c in self.esquema
-                if c not in informados
+                rotulo(c): self._exibir(c, perfil[c]) for c in self.esquema if c not in informados
             },
             avisos=avisos,
             entradas={c: informados.get(c, perfil[c]) for c in self.esquema},
@@ -359,9 +361,7 @@ class PreditorDePreco:
         variacoes.sort(key=lambda v: abs(v["variacao_usd"]), reverse=True)
 
         mudou = {
-            self.esquema[c]["rotulo"]: (
-                f"{self._exibir(c, previsao_antes.entradas[c])} → {self._exibir(c, v)}"
-            )
+            rotulo(c): f"{self._exibir(c, previsao_antes.entradas[c])} → {self._exibir(c, v)}"
             for c, v in novos.items()
             if v != previsao_antes.entradas[c]
         }
@@ -384,7 +384,7 @@ class PreditorDePreco:
         cabeca.append(
             {
                 "feature": OUTRAS_FEATURES,
-                "rotulo": f"{OUTRAS_FEATURES} ({len(cauda)})",
+                "rotulo": t("previsao.outras_features", n=len(cauda)),
                 "valor": "",
                 "shap": resto,
                 "efeito_usd": resto * inclinacao,
@@ -394,21 +394,21 @@ class PreditorDePreco:
         return cabeca
 
     def _exibir(self, feature: str, valor) -> str:
-        """Valor como o usuário lê: ``"NridgHt (Northridge Heights)"``, ``"167"``...
+        """Valor como o usuário lê, no idioma da tela: ``"NridgHt (Northridge Heights)"``...
 
         Args:
             feature: Nome da coluna.
             valor: Valor bruto ou calculado.
 
         Returns:
-            Texto curto.
+            Texto curto, ex.: ``"Luxo"`` (``"Luxury"`` em inglês), ``"1.250"``, ``"2,5"``.
         """
         if isinstance(valor, str):
-            sentido = significado(feature, valor)
-            return valor if sentido == valor else f"{valor} ({sentido})"
-        numero = float(valor)
-        if numero.is_integer():
+            nome, sentido = nome_do_valor(feature, valor), significado(feature, valor)
+            return nome if sentido == valor else f"{nome} ({sentido})"
+        valor = float(valor)
+        if valor.is_integer():
             if feature.startswith(("Year", "Yr")):
-                return f"{int(numero)}"
-            return f"{int(numero):,}".replace(",", ".")
-        return f"{numero:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                return f"{int(valor)}"
+            return numero(valor)
+        return numero(valor, 1)

@@ -11,6 +11,7 @@ import json
 from typing import TYPE_CHECKING
 
 from config import PASTA_GOLD
+from i18n import t
 from ml.features import AJUDA_NOTAS, COLUNAS_QUALIDADE, significado
 
 if TYPE_CHECKING:
@@ -105,7 +106,7 @@ def entrada(args: dict) -> str:
         Ex.: ``"GrLivArea=167, NeighborhoodClass=Médio"`` ou ``"(casa típica)"``.
     """
     informados = [f"{k}={v}" for k, v in args.items() if v not in (None, "")]
-    return ", ".join(informados) or "(casa típica)"
+    return ", ".join(informados) or t("previsao.casa_tipica")
 
 
 def executar(args: dict, recursos: Recursos) -> tuple:

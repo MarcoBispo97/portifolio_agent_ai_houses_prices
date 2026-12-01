@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+from i18n import t
 from tools.prever_preco.tool import carregar_esquema, parametro
 
 if TYPE_CHECKING:
@@ -70,7 +71,7 @@ def entrada(args: dict) -> str:
 
     def campos(valores: dict | None) -> str:
         informados = [f"{k}={v}" for k, v in (valores or {}).items() if v not in (None, "")]
-        return ", ".join(informados) or "(casa típica)"
+        return ", ".join(informados) or t("previsao.casa_tipica")
 
     return f"{campos(args.get('antes'))} → {campos(args.get('mudancas'))}"
 

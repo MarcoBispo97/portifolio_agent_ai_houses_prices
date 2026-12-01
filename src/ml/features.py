@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from i18n import traducao
+
 ALVO = "SalePrice"
 ID = "Id"
 
@@ -55,7 +57,7 @@ DEPENDENCIAS = {
     "QualityLivingArea": ["OverallQual", "GrLivArea"],
 }
 
-# Nomes em português, usados no app, nos gráficos SHAP e pelo agente.
+# Nomes em português, usados no app, nos gráficos SHAP e pelo agente (o en.yaml traduz).
 ROTULOS = {
     "OverallQual": "Qualidade geral (1-10)",
     "OverallCond": "Estado de conservação (1-10)",
@@ -194,15 +196,28 @@ def ler_silver(caminho) -> pd.DataFrame:
 
 
 def rotulo(feature: str) -> str:
-    """Nome em português de uma feature (a própria coluna quando não há rótulo).
+    """Nome de uma feature no idioma da tela (a própria coluna quando não há rótulo).
 
     Args:
         feature: Nome da coluna, ex.: ``"GrLivArea"``.
 
     Returns:
-        Ex.: ``"Área útil (m²)"``.
+        Ex.: ``"Área útil (m²)"``, ou ``"Living area (m²)"`` em inglês.
     """
-    return ROTULOS.get(feature, feature)
+    return traducao(f"rotulos.{feature}") or ROTULOS.get(feature, feature)
+
+
+def nome_do_valor(feature: str, valor) -> str:
+    """Valor de uma categoria como aparece na tela; o valor interno não muda.
+
+    Args:
+        feature: Nome da coluna, ex.: ``"NeighborhoodClass"``.
+        valor: Valor como está nos dados, ex.: ``"Luxo"``.
+
+    Returns:
+        Ex.: ``"Luxo"``, ou ``"Luxury"`` em inglês.
+    """
+    return traducao(f"valores.{feature}.{valor}") or str(valor)
 
 
 def significado(feature: str, codigo, extras: dict | None = None) -> str:

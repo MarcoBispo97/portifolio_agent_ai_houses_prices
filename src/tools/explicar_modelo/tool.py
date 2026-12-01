@@ -16,6 +16,7 @@ import pandas as pd
 import yaml
 
 from config import ARQUIVO_CONFIG, ARQUIVO_SILVER, PASTA_GOLD
+from i18n import t
 from ml.bairros import VARIAVEIS_PERFIL
 from ml.features import CLASSES_BAIRRO, COLUNA_CLASSE_BAIRRO
 
@@ -115,7 +116,7 @@ def entrada(args: dict) -> str:
     Returns:
         Ex.: ``"relatórios de data/2_gold · assunto: bairros"``.
     """
-    return f"relatórios de data/2_gold · assunto: {assunto_de(args)}"
+    return t("ferramentas.relatorios", assunto=assunto_de(args))
 
 
 def trecho_do_modelo() -> str:
